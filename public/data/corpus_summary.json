@@ -1,0 +1,662 @@
+{
+  "snapshot": {
+    "as_of_utc": "2026-12-06T03:30:15.299328+00:00",
+    "hub_stats_last_modified": "2026-11-29T13:35:37+00:00",
+    "last_daily_run_id": "daily-20261206T032854Z",
+    "canonical_snapshot_id": "71edc11a1abd",
+    "sha256_reuse_rate": 1.0,
+    "experiment_run_count": 45,
+    "unique_code_files": 27000,
+    "configs_indexed": 67569
+  },
+  "funnel": [
+    {
+      "stage": "Full Hub (`model_facts`)",
+      "repos": 3306378,
+      "pct_of_hub": 100.0,
+      "note": "3,279,355 L0 hub-stats + 27,023 daily-API additions"
+    },
+    {
+      "stage": "Has Any `.py` File",
+      "repos": 170453,
+      "pct_of_hub": 5.16,
+      "note": "Includes scripts, app.py, helpers, and architecture code"
+    },
+    {
+      "stage": "All Layer 3 Bundles (`arch_bundles`)",
+      "repos": 85549,
+      "pct_of_hub": 2.59,
+      "note": "55,716 bundles (code + non-std config-only + wrappers)"
+    },
+    {
+      "stage": "Has `config.auto_map`",
+      "repos": 61484,
+      "pct_of_hub": 1.86,
+      "note": "Includes non-model AutoTokenizer/AutoProcessor keys"
+    },
+    {
+      "stage": "Code Fetch Attempted (`repo_code_map`)",
+      "repos": 59505,
+      "pct_of_hub": 1.8,
+      "note": "Includes 4,998 404s and 1,825 gated 403s"
+    },
+    {
+      "stage": "Code Collected (`fetch_status='ok'`)",
+      "repos": 53093,
+      "pct_of_hub": 1.61,
+      "note": "Actual canonical code-bearing repositories"
+    },
+    {
+      "stage": "Clean Architecture (`clean_arch`)",
+      "repos": 46360,
+      "pct_of_hub": 1.4,
+      "note": "27,999 bundles \u00b7 17,507 implementations \u00b7 18,125 authors (15,049 rep authors)"
+    }
+  ],
+  "clean_arch_stats": {
+    "bundles": 27999,
+    "implementations": 17507,
+    "repos": 46360,
+    "all_member_authors": 18125,
+    "representative_authors": 15049,
+    "code_truncated_bundles": 20807,
+    "code_truncated_pct": 74.31
+  },
+  "hygiene_tiers": [
+    {
+      "tier": "clean_arch",
+      "bundles": 27999,
+      "repos": 46360
+    },
+    {
+      "tier": "config_only_arch",
+      "bundles": 21275,
+      "repos": 31777
+    },
+    {
+      "tier": "stub_or_noise",
+      "bundles": 2815,
+      "repos": 3221
+    },
+    {
+      "tier": "pipeline_or_wrapper",
+      "bundles": 2560,
+      "repos": 3098
+    },
+    {
+      "tier": "burst_low_signal",
+      "bundles": 1067,
+      "repos": 1093
+    }
+  ],
+  "acquisition_audit_ag2": {
+    "regex_blind_spot": {
+      "py_repos_total": 165371,
+      "weight_bearing_py_repos": 135007,
+      "weight_bearing_missed_completely": 77374,
+      "weight_bearing_missed_pct": 57.31,
+      "weight_bearing_with_unmatched_py": 128033,
+      "weight_bearing_with_unmatched_pct": 94.83
+    },
+    "author_file_cap_suppression": {
+      "max_per_author_file": 5,
+      "total_author_filename_pairs": 93872,
+      "total_matched_repo_files": 152219,
+      "suppressed_repo_files": 32887,
+      "suppressed_pct": 21.61,
+      "pairs_exceeding_cap": 2320
+    },
+    "modality_reassigned_bundles": 2412,
+    "modality_reassigned_pct": 4.33,
+    "v1_scope_counts": {
+      "audio_speech": 2484,
+      "multimodal_vlm": 6987,
+      "robotics_rl": 1381,
+      "science_bio_other": 523,
+      "text_encoder_embed": 7341,
+      "text_lm": 19007,
+      "unknown": 10440,
+      "vision_diffusion": 7553
+    },
+    "v2_scope_counts": {
+      "audio_speech": 2782,
+      "multimodal_vlm": 8542,
+      "robotics_rl": 1422,
+      "science_bio_other": 850,
+      "text_encoder_embed": 6553,
+      "text_lm": 17670,
+      "unknown": 10230,
+      "vision_diffusion": 7667
+    }
+  },
+  "task_skew": [
+    {
+      "pipeline_tag": "untagged",
+      "hub_repos": 2139943,
+      "hub_share_pct": 64.72,
+      "has_py_repos": 89582,
+      "has_py_rate_pct": 4.19,
+      "has_auto_map_repos": 24506,
+      "collected_ok_repos": 24636,
+      "collection_capture_of_py_pct": 27.5,
+      "clean_arch_bundles": 11142,
+      "clean_arch_repos": 20259,
+      "bundle_enrichment_ratio": 0.61,
+      "repo_enrichment_ratio": 0.68
+    },
+    {
+      "pipeline_tag": "text-generation",
+      "hub_repos": 449053,
+      "hub_share_pct": 13.58,
+      "has_py_repos": 31747,
+      "has_py_rate_pct": 7.07,
+      "has_auto_map_repos": 19621,
+      "collected_ok_repos": 12387,
+      "collection_capture_of_py_pct": 39.0,
+      "clean_arch_bundles": 8076,
+      "clean_arch_repos": 11949,
+      "bundle_enrichment_ratio": 2.12,
+      "repo_enrichment_ratio": 1.9
+    },
+    {
+      "pipeline_tag": "text-classification",
+      "hub_repos": 130736,
+      "hub_share_pct": 3.95,
+      "has_py_repos": 4207,
+      "has_py_rate_pct": 3.22,
+      "has_auto_map_repos": 1277,
+      "collected_ok_repos": 1367,
+      "collection_capture_of_py_pct": 32.5,
+      "clean_arch_bundles": 871,
+      "clean_arch_repos": 1197,
+      "bundle_enrichment_ratio": 0.79,
+      "repo_enrichment_ratio": 0.65
+    },
+    {
+      "pipeline_tag": "text-to-image",
+      "hub_repos": 115014,
+      "hub_share_pct": 3.48,
+      "has_py_repos": 1620,
+      "has_py_rate_pct": 1.41,
+      "has_auto_map_repos": 73,
+      "collected_ok_repos": 471,
+      "collection_capture_of_py_pct": 29.1,
+      "clean_arch_bundles": 158,
+      "clean_arch_repos": 198,
+      "bundle_enrichment_ratio": 0.16,
+      "repo_enrichment_ratio": 0.12
+    },
+    {
+      "pipeline_tag": "reinforcement-learning",
+      "hub_repos": 82215,
+      "hub_share_pct": 2.49,
+      "has_py_repos": 2809,
+      "has_py_rate_pct": 3.42,
+      "has_auto_map_repos": 38,
+      "collected_ok_repos": 173,
+      "collection_capture_of_py_pct": 6.2,
+      "clean_arch_bundles": 111,
+      "clean_arch_repos": 133,
+      "bundle_enrichment_ratio": 0.16,
+      "repo_enrichment_ratio": 0.12
+    },
+    {
+      "pipeline_tag": "image-text-to-text",
+      "hub_repos": 52385,
+      "hub_share_pct": 1.58,
+      "has_py_repos": 6681,
+      "has_py_rate_pct": 12.75,
+      "has_auto_map_repos": 3933,
+      "collected_ok_repos": 3039,
+      "collection_capture_of_py_pct": 45.5,
+      "clean_arch_bundles": 1374,
+      "clean_arch_repos": 2962,
+      "bundle_enrichment_ratio": 3.1,
+      "repo_enrichment_ratio": 4.03
+    },
+    {
+      "pipeline_tag": "robotics",
+      "hub_repos": 43238,
+      "hub_share_pct": 1.31,
+      "has_py_repos": 2019,
+      "has_py_rate_pct": 4.67,
+      "has_auto_map_repos": 377,
+      "collected_ok_repos": 435,
+      "collection_capture_of_py_pct": 21.5,
+      "clean_arch_bundles": 293,
+      "clean_arch_repos": 386,
+      "bundle_enrichment_ratio": 0.8,
+      "repo_enrichment_ratio": 0.64
+    },
+    {
+      "pipeline_tag": "automatic-speech-recognition",
+      "hub_repos": 41246,
+      "hub_share_pct": 1.25,
+      "has_py_repos": 3154,
+      "has_py_rate_pct": 7.65,
+      "has_auto_map_repos": 432,
+      "collected_ok_repos": 412,
+      "collection_capture_of_py_pct": 13.1,
+      "clean_arch_bundles": 297,
+      "clean_arch_repos": 371,
+      "bundle_enrichment_ratio": 0.85,
+      "repo_enrichment_ratio": 0.64
+    },
+    {
+      "pipeline_tag": "token-classification",
+      "hub_repos": 32062,
+      "hub_share_pct": 0.97,
+      "has_py_repos": 1659,
+      "has_py_rate_pct": 5.17,
+      "has_auto_map_repos": 583,
+      "collected_ok_repos": 556,
+      "collection_capture_of_py_pct": 33.5,
+      "clean_arch_bundles": 231,
+      "clean_arch_repos": 534,
+      "bundle_enrichment_ratio": 0.85,
+      "repo_enrichment_ratio": 1.19
+    },
+    {
+      "pipeline_tag": "image-classification",
+      "hub_repos": 31029,
+      "hub_share_pct": 0.94,
+      "has_py_repos": 1566,
+      "has_py_rate_pct": 5.05,
+      "has_auto_map_repos": 287,
+      "collected_ok_repos": 514,
+      "collection_capture_of_py_pct": 32.8,
+      "clean_arch_bundles": 332,
+      "clean_arch_repos": 361,
+      "bundle_enrichment_ratio": 1.26,
+      "repo_enrichment_ratio": 0.83
+    },
+    {
+      "pipeline_tag": "feature-extraction",
+      "hub_repos": 22810,
+      "hub_share_pct": 0.69,
+      "has_py_repos": 4663,
+      "has_py_rate_pct": 20.44,
+      "has_auto_map_repos": 4219,
+      "collected_ok_repos": 2844,
+      "collection_capture_of_py_pct": 61.0,
+      "clean_arch_bundles": 1930,
+      "clean_arch_repos": 2540,
+      "bundle_enrichment_ratio": 9.99,
+      "repo_enrichment_ratio": 7.94
+    },
+    {
+      "pipeline_tag": "sentence-similarity",
+      "hub_repos": 21185,
+      "hub_share_pct": 0.64,
+      "has_py_repos": 1522,
+      "has_py_rate_pct": 7.18,
+      "has_auto_map_repos": 1975,
+      "collected_ok_repos": 1587,
+      "collection_capture_of_py_pct": 104.3,
+      "clean_arch_bundles": 477,
+      "clean_arch_repos": 1497,
+      "bundle_enrichment_ratio": 2.66,
+      "repo_enrichment_ratio": 5.04
+    },
+    {
+      "pipeline_tag": "translation",
+      "hub_repos": 19714,
+      "hub_share_pct": 0.6,
+      "has_py_repos": 708,
+      "has_py_rate_pct": 3.59,
+      "has_auto_map_repos": 180,
+      "collected_ok_repos": 152,
+      "collection_capture_of_py_pct": 21.5,
+      "clean_arch_bundles": 123,
+      "clean_arch_repos": 146,
+      "bundle_enrichment_ratio": 0.74,
+      "repo_enrichment_ratio": 0.53
+    },
+    {
+      "pipeline_tag": "fill-mask",
+      "hub_repos": 18665,
+      "hub_share_pct": 0.56,
+      "has_py_repos": 1411,
+      "has_py_rate_pct": 7.56,
+      "has_auto_map_repos": 1075,
+      "collected_ok_repos": 591,
+      "collection_capture_of_py_pct": 41.9,
+      "clean_arch_bundles": 456,
+      "clean_arch_repos": 580,
+      "bundle_enrichment_ratio": 2.89,
+      "repo_enrichment_ratio": 2.22
+    },
+    {
+      "pipeline_tag": "question-answering",
+      "hub_repos": 14445,
+      "hub_share_pct": 0.44,
+      "has_py_repos": 303,
+      "has_py_rate_pct": 2.1,
+      "has_auto_map_repos": 99,
+      "collected_ok_repos": 90,
+      "collection_capture_of_py_pct": 29.7,
+      "clean_arch_bundles": 55,
+      "clean_arch_repos": 60,
+      "bundle_enrichment_ratio": 0.45,
+      "repo_enrichment_ratio": 0.3
+    },
+    {
+      "pipeline_tag": "any-to-any",
+      "hub_repos": 12447,
+      "hub_share_pct": 0.38,
+      "has_py_repos": 6154,
+      "has_py_rate_pct": 49.44,
+      "has_auto_map_repos": 413,
+      "collected_ok_repos": 373,
+      "collection_capture_of_py_pct": 6.1,
+      "clean_arch_bundles": 113,
+      "clean_arch_repos": 363,
+      "bundle_enrichment_ratio": 1.07,
+      "repo_enrichment_ratio": 2.08
+    },
+    {
+      "pipeline_tag": "text-to-speech",
+      "hub_repos": 12391,
+      "hub_share_pct": 0.37,
+      "has_py_repos": 1965,
+      "has_py_rate_pct": 15.86,
+      "has_auto_map_repos": 304,
+      "collected_ok_repos": 437,
+      "collection_capture_of_py_pct": 22.2,
+      "clean_arch_bundles": 274,
+      "clean_arch_repos": 408,
+      "bundle_enrichment_ratio": 2.61,
+      "repo_enrichment_ratio": 2.35
+    },
+    {
+      "pipeline_tag": "object-detection",
+      "hub_repos": 8013,
+      "hub_share_pct": 0.24,
+      "has_py_repos": 735,
+      "has_py_rate_pct": 9.17,
+      "has_auto_map_repos": 39,
+      "collected_ok_repos": 97,
+      "collection_capture_of_py_pct": 13.2,
+      "clean_arch_bundles": 67,
+      "clean_arch_repos": 71,
+      "bundle_enrichment_ratio": 0.99,
+      "repo_enrichment_ratio": 0.63
+    },
+    {
+      "pipeline_tag": "audio-classification",
+      "hub_repos": 5711,
+      "hub_share_pct": 0.17,
+      "has_py_repos": 539,
+      "has_py_rate_pct": 9.44,
+      "has_auto_map_repos": 129,
+      "collected_ok_repos": 187,
+      "collection_capture_of_py_pct": 34.7,
+      "clean_arch_bundles": 146,
+      "clean_arch_repos": 164,
+      "bundle_enrichment_ratio": 3.02,
+      "repo_enrichment_ratio": 2.05
+    },
+    {
+      "pipeline_tag": "image-segmentation",
+      "hub_repos": 4425,
+      "hub_share_pct": 0.13,
+      "has_py_repos": 654,
+      "has_py_rate_pct": 14.78,
+      "has_auto_map_repos": 179,
+      "collected_ok_repos": 252,
+      "collection_capture_of_py_pct": 38.5,
+      "clean_arch_bundles": 152,
+      "clean_arch_repos": 222,
+      "bundle_enrichment_ratio": 4.06,
+      "repo_enrichment_ratio": 3.58
+    },
+    {
+      "pipeline_tag": "image-to-text",
+      "hub_repos": 2638,
+      "hub_share_pct": 0.08,
+      "has_py_repos": 566,
+      "has_py_rate_pct": 21.46,
+      "has_auto_map_repos": 174,
+      "collected_ok_repos": 242,
+      "collection_capture_of_py_pct": 42.8,
+      "clean_arch_bundles": 161,
+      "clean_arch_repos": 203,
+      "bundle_enrichment_ratio": 7.21,
+      "repo_enrichment_ratio": 5.49
+    }
+  ],
+  "modality_v1_to_v2_flows": [
+    {
+      "from": "text_lm",
+      "to": "text_lm",
+      "bundles": 17670,
+      "changed": false
+    },
+    {
+      "from": "unknown",
+      "to": "unknown",
+      "bundles": 10230,
+      "changed": false
+    },
+    {
+      "from": "vision_diffusion",
+      "to": "vision_diffusion",
+      "bundles": 7516,
+      "changed": false
+    },
+    {
+      "from": "multimodal_vlm",
+      "to": "multimodal_vlm",
+      "bundles": 6951,
+      "changed": false
+    },
+    {
+      "from": "text_encoder_embed",
+      "to": "text_encoder_embed",
+      "bundles": 6553,
+      "changed": false
+    },
+    {
+      "from": "audio_speech",
+      "to": "audio_speech",
+      "bundles": 2480,
+      "changed": false
+    },
+    {
+      "from": "robotics_rl",
+      "to": "robotics_rl",
+      "bundles": 1381,
+      "changed": false
+    },
+    {
+      "from": "text_lm",
+      "to": "multimodal_vlm",
+      "bundles": 1099,
+      "changed": true
+    },
+    {
+      "from": "science_bio_other",
+      "to": "science_bio_other",
+      "bundles": 523,
+      "changed": false
+    },
+    {
+      "from": "text_encoder_embed",
+      "to": "multimodal_vlm",
+      "bundles": 429,
+      "changed": true
+    },
+    {
+      "from": "text_encoder_embed",
+      "to": "science_bio_other",
+      "bundles": 235,
+      "changed": true
+    },
+    {
+      "from": "text_lm",
+      "to": "audio_speech",
+      "bundles": 172,
+      "changed": true
+    },
+    {
+      "from": "unknown",
+      "to": "vision_diffusion",
+      "bundles": 151,
+      "changed": true
+    },
+    {
+      "from": "text_encoder_embed",
+      "to": "audio_speech",
+      "bundles": 96,
+      "changed": true
+    },
+    {
+      "from": "text_lm",
+      "to": "science_bio_other",
+      "bundles": 64,
+      "changed": true
+    },
+    {
+      "from": "unknown",
+      "to": "multimodal_vlm",
+      "bundles": 31,
+      "changed": true
+    },
+    {
+      "from": "vision_diffusion",
+      "to": "multimodal_vlm",
+      "bundles": 28,
+      "changed": true
+    },
+    {
+      "from": "text_encoder_embed",
+      "to": "robotics_rl",
+      "bundles": 28,
+      "changed": true
+    },
+    {
+      "from": "unknown",
+      "to": "science_bio_other",
+      "bundles": 25,
+      "changed": true
+    },
+    {
+      "from": "multimodal_vlm",
+      "to": "audio_speech",
+      "bundles": 25,
+      "changed": true
+    },
+    {
+      "from": "multimodal_vlm",
+      "to": "robotics_rl",
+      "bundles": 11,
+      "changed": true
+    },
+    {
+      "from": "vision_diffusion",
+      "to": "audio_speech",
+      "bundles": 6,
+      "changed": true
+    },
+    {
+      "from": "audio_speech",
+      "to": "multimodal_vlm",
+      "bundles": 4,
+      "changed": true
+    },
+    {
+      "from": "unknown",
+      "to": "audio_speech",
+      "bundles": 3,
+      "changed": true
+    },
+    {
+      "from": "vision_diffusion",
+      "to": "science_bio_other",
+      "bundles": 3,
+      "changed": true
+    },
+    {
+      "from": "text_lm",
+      "to": "robotics_rl",
+      "bundles": 2,
+      "changed": true
+    }
+  ],
+  "yearly_audit": [
+    {
+      "year": 2022,
+      "total_models": 100325,
+      "epoch_20220302_models": 29549,
+      "created_after_modified": 23305,
+      "daily_only_missing_l0": 0,
+      "readme_pct_tagged_l0": 74.41,
+      "readme_pct_untagged_l0": 37.38
+    },
+    {
+      "year": 2023,
+      "total_models": 317738,
+      "epoch_20220302_models": 0,
+      "created_after_modified": 168,
+      "daily_only_missing_l0": 1,
+      "readme_pct_tagged_l0": 72.99,
+      "readme_pct_untagged_l0": 46.84
+    },
+    {
+      "year": 2024,
+      "total_models": 738522,
+      "epoch_20220302_models": 0,
+      "created_after_modified": 393,
+      "daily_only_missing_l0": 3,
+      "readme_pct_tagged_l0": 87.72,
+      "readme_pct_untagged_l0": 67.38
+    },
+    {
+      "year": 2025,
+      "total_models": 1095073,
+      "epoch_20220302_models": 0,
+      "created_after_modified": 3725,
+      "daily_only_missing_l0": 31,
+      "readme_pct_tagged_l0": 99.62,
+      "readme_pct_untagged_l0": 56.2
+    },
+    {
+      "year": 2026,
+      "total_models": 1054748,
+      "epoch_20220302_models": 0,
+      "created_after_modified": 703,
+      "daily_only_missing_l0": 26988,
+      "readme_pct_tagged_l0": 99.86,
+      "readme_pct_untagged_l0": 44.05
+    }
+  ],
+  "row_provenance": [
+    {
+      "row_source": "hub_stats_only",
+      "rows": 3265716,
+      "has_mlx_nonnull_pct": 49.12,
+      "repo_sha_nonnull_pct": 0.0,
+      "gated_nonnull_pct": 0.0,
+      "pipeline_tag_nonnull_pct": 35.11,
+      "param_total_nonnull_pct": 28.95
+    },
+    {
+      "row_source": "daily_only_new",
+      "rows": 27023,
+      "has_mlx_nonnull_pct": 100.0,
+      "repo_sha_nonnull_pct": 100.0,
+      "gated_nonnull_pct": 100.0,
+      "pipeline_tag_nonnull_pct": 49.43,
+      "param_total_nonnull_pct": 39.84
+    },
+    {
+      "row_source": "hub_stats_updated_by_daily",
+      "rows": 13667,
+      "has_mlx_nonnull_pct": 100.0,
+      "repo_sha_nonnull_pct": 100.0,
+      "gated_nonnull_pct": 100.0,
+      "pipeline_tag_nonnull_pct": 48.13,
+      "param_total_nonnull_pct": 35.39
+    }
+  ]
+}

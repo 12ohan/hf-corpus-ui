@@ -1,0 +1,1936 @@
+{
+  "schema_version": "iter11.mechanism_registry.v2",
+  "updated_at_utc": "2026-12-10T02:35:00Z",
+  "policy": "evidence_grounded_reusable_mechanism_synthesis_not_architecture_generator",
+  "mechanism_count": 20,
+  "notes": "HF-Corpus v1.0.1 erratum-updated cumulative mechanism registry (20 cards, iter11.mechanism_registry.v2): applies docs/iter11_report/07_V1_0_1_ERRATUM.md retractions & qualifications across Cards 1, 5, 6, 11, 13, 14, 15, 16, 18, 19, 20 (hdc_pilot remains an experimental sidecar).",
+  "mechanisms": [
+    {
+      "mechanism_id": "mech_birkhoff_multistream_mhc",
+      "name": "Birkhoff-Constrained Multi-Stream Residual Mixing (mHC / Helmert / Sinkhorn / Orthostochastic / BvN)",
+      "family_axis": "residual_topology_multistream",
+      "computational_interface": {
+        "state": "X_l in R^{B x T x n x d} (n parallel residual lanes)",
+        "update": "X_{l+1} = H_res(X_l) X_l + H_post(X_l) F_l(H_pre(X_l) X_l), with H_res in Birkhoff polytope B_n (doubly stochastic)",
+        "parameterizations": [
+          "sinkhorn_T5 / sinkhorn_T20 (n^2 logits, iterative normalization)",
+          "helmert_raon_T0 / helmert_uniform_T0 ((n-1)^2 params, B + E/(1+rho), exact T=0)",
+          "orthostochastic_cayley_T0 (n(n-1)/2 skew params, closed-form 4x4 Cayley-Hamilton Q=(I-A)(I+A)^{-1}, H=Q*Q, exact T=0)",
+          "bvn_soft_perm_T0 (n!=24 simplex weights over S_4 permutations, exact T=0, O(e^{-R}) isotropic corner approach)",
+          "row_softmax_T0 (single-sided row-stochastic baseline, no column-sum constraint)"
+        ]
+      },
+      "invariants": [
+        "Spectral norm ||H_res||_2 <= 1 for all H_res in B_n, preventing unconstrained multi-stream depth explosion (246x p95 at L=128 in Iter 7 Exp 1A).",
+        "Helmert, Orthostochastic Cayley, and BvN guarantee exact T=0 doubly-stochastic error < 1.5e-5 in fp32; finite-T Sinkhorn drifts to 0.554-0.855 (T=20) and 1.264-1.341 (T=5) on trained real-NL models (Exp H3/H4).",
+        "On true stream-lane derangement routing (Exp H2, L=4, 8 seeds, 100% acc), isotropic BvN (loss=0.00029, diff=0.690) and Sinkhorn T=20/T=5 (0.00030) unanimously beat Helmert Raon (0.00082, diff=0.461, p=0.00781, 8/8 seeds), directly confirming Helmert's algebraic O(1/R) derangement anisotropy.",
+        "Gain-1 depth crossover (Exp H3 L=6 vs Exp H4 L=24, p_post = n * softmax, 8 seeds): single-sided row_softmax_T0 wins at shallow L=6 (-0.0567 BPB, p=0.00781, 8/8) via rank-1 stream collapse (birk=3.0), but COMPLETELY REVERSES at deep L=24 where Helmert Raon (3.3645) beats row_softmax_T0 (3.4044, -0.0399 BPB, p=0.0469, 6/8), Helmert Uniform (3.3747, p=0.0156, 7/8), and Orthostochastic Cayley (3.4094, p=0.0234, 7/8).",
+        "Iter 10 fixed-width/RMS-normed depth sweep (L in {6,12,24,36}, d=64, T=96, 8 seeds, <=0.06% param parity, arXiv split 45049659992a/bc40983724b0) OVERTURNS Iter 9's L=24 reversal: single-sided row_softmax_T0 wins #1 at ALL depths L=6..36 (3.4326->3.2646->3.1052->3.0114 BPB; -0.1907 BPB vs helmert_raon_T0 at L=36, 8/8, p=0.00781), while Helmert contracts to the uniform barycenter J/4 by L=36 (M_cum sigma2=1e-5, dist_J4=1e-5, j_perp_smax=0.312) and Sinkhorn T5/T20 & exact BvN beat Helmert 8/8 (-0.1352/-0.1205/-0.0697 BPB, p=0.00781) and std_res_matched_flops 8/8 (-0.1787/-0.1641/-0.1132 BPB, p=0.00781).",
+        "Iter 11 Stages 6.1-6.4 (L=12..48, 8 seeds fp32): gated_identity_row_softmax H_res=(1-g)I+gP wins #1 in fp32 (L=24 3.02423, L=36 2.93257, L=48_lr1x scr4=2.90006, fresh4=2.90313, pooled-8=2.90159), beating std_res by -0.2318..-0.37840 BPB (pooled-8; fresh-4 -0.36695) and capturing orthogonal capacity beyond fixed_identity_Hres (3.08929 at L=36); unconstrained_Hres explodes (L=36 4.70579, cond(J)=1.91e7). However, multistream routing loses 8/8 to std_res in fixed-wall-clock races on d=64 eager MPS (dispatch-bound, 21.74x-23.1x param ratios). [v1.0.1 Erratum: Stage 6.3 '+0.887..+1.091 BPB bf16 collapse' RETRACTED \u2014 caused by PyTorch 2.15 MPS torch.no_grad() SDPA kernel bug at head_dim=16 < 32; bf16_autocast trained #1 at 2.92064 BPB.]"
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "KRAFTON/Raon-1-nano",
+          "finding": "Trained Helmert Birkhoff charts maintain exact 0.0 drift with diag=0.948-0.961, sigma_2=0.448-0.535; 15 scalar + 1 active multi-element tensors."
+        },
+        {
+          "repo_id": "Motif-Technologies/Motif-3-Beta",
+          "finding": "315B checkpoint bias_res [4,4] collapsed to uniform barycenter (sigma_2=0.0); 5 active + 3 scalar tensors verified."
+        },
+        {
+          "repo_id": "appvoid/bet-10m",
+          "finding": "Exact S_2 symmetry collapse in trained n=2 mHC: mhc.base_pre == 0.0, mhc.router.weight exact_zero_frac=0.75, identical_row_pair_frac=0.5714, erank_ratio=0.125."
+        },
+        {
+          "repo_id": "sensenova/SenseNova-Loop-9B",
+          "finding": "Cross-modality VLM Sinkhorn mHC with 16/16 active asymmetric parameters."
+        },
+        {
+          "repo_id": "mindchain/qwen35-08b-mhc-track-b-model",
+          "pinned_sha": "60a01e8792cc266ba9743b7f4cae420c933b95f9",
+          "finding": "Iter 10 newly discovered T1 lock: mhc.projections.0 vs projections.1 bit-exact identical across layers 1 & 3 (max_abs_diff=0.0, payload SHA-256 1c436885905f / 49b81473facc) paired with bit-exact zero layers.6.mhc.router.weight (ad7facb2586f).",
+          "artifact": "corpus/layer3/iter10_capacity_audit/capacity_audit_results.json"
+        },
+        {
+          "repo_id": "appvoid/bet-10m",
+          "pinned_sha": "eb56e6752da4",
+          "weights_sha256": "5a4c9a0ac9d7",
+          "finding": "Iter 10 CPU clean-room live activation causal ablation confirms exact S_2 dead-stream equivalence across all 6 cycles (stream_diff_energy_frac=0.0, pairwise_cos=1.0, erank_ratio=0.5; forcing stream collapse or H_res=I yields KL=0.0, top1_agreement=1.0, max_abs_logit_diff=1e-5 vs attention head collapse KL=1.504).",
+          "artifact": "corpus/layer3/iter10_capacity_audit/functional_independence.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "sn_permutation_symmetry_lock",
+          "mechanism": "Identical lane replication + zero-init symmetric router yields 0.0 exact gradient on p_pre/p_post; persists under bf16 or power-of-two n=2 (appvoid/bet-10m), whereas fp32 5-step Sinkhorn backward noise (7.98e-8 > AdamW eps 1e-8) can spontaneously break lock."
+        },
+        {
+          "mode": "finite_t_sinkhorn_polytope_drift",
+          "mechanism": "As learned routing logits grow during training, T=5 and even T=20 Sinkhorn fail to converge (max Birkhoff defect 1.35 and 0.90 in Exp H3)."
+        },
+        {
+          "mode": "shallow_depth_conservation_tax_reversing_at_depth",
+          "mechanism": "At shallow L=6 with gain-1 p_post=n*softmax, single-sided row_softmax_T0 wins -0.0567 BPB (p=0.00781) by collapsing all 4 lanes to rank-1 (birk=3.0), but at deep L=24 row_softmax_T0 degrades (+0.0399 BPB worse than Helmert Raon, p=0.0469, highest grad norm 0.519)."
+        },
+        {
+          "mode": "helmert_deep_barycenter_contraction",
+          "mechanism": "At L=24..36 under RMS-normalized routers, Helmert Raon/Uniform cumulative mixing M_cum contracts to J/4 (sigma2<=0.00029 at L=24, 1e-5 at L=36), erasing orthogonal stream differentiation (j_perp_smax=0.312) and stalling val_bpb (3.186->3.202)."
+        },
+        {
+          "mode": "mps_small_width_routing_kernel_overhead",
+          "mechanism": "At d=64, multistream routing incurs 1.82x-1.95x isolated MPS wall-clock overhead vs FLOPs-matched std_res (273.4 vs 144.9 ms/step at L=36) despite +0.02% analytical FLOPs parity."
+        }
+      ],
+      "alternative_explanations": [
+        "At L=24, Helmert Raon beats Helmert Uniform (p=0.0156) and Orthostochastic Cayley (p=0.0234) while staying statistically tied with Sinkhorn T=5/T=20 (p=0.33-0.63) and BvN (p=0.17); longer horizons or L>=48 may separate Sinkhorn drift from exact T=0 BvN/Helmert.",
+        "BvN maintains 26x higher stream differentiation than Helmert Raon at L=24 (diff_e=0.1759 vs 0.0066) at exact 4e-7 Birkhoff error.",
+        "Wrapping both attention and FFN in separate mHC routers or scaling to d>=1024 / L>=64 may change whether row_softmax_T0 remains stable relative to Birkhoff-constrained Sinkhorn/BvN."
+      ],
+      "epistemic_boundaries": [
+        "Exact T=0 Birkhoff invariants are mathematical implications; H2 (L=4 stream derangement), H3 (L=6 NL), and H4 (L=24 NL) are 8-seed controlled small-scale (d=48-64) MPS experiments, not frontier-scale proofs.",
+        "Iter 10 depth sweep (corpus/layer3/iter10_multistream_depth/multistream_depth_results.json) covers d=64 byte-level LMs (0.28M-1.61M params, 1.11M tokens/seed) at discrete depths L in {6,12,24,36}; do not linearly extrapolate to frontier 100B+ pretraining."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_block_attnres_depth_routing",
+          "discriminating_criterion": "Compare vertical depth-softmax attention against horizontal Birkhoff lane mixing at L>=32 matched FLOPs/params; test whether orthogonal vertical+horizontal routing improves gradient flow without shallow conservation tax."
+        },
+        {
+          "target_mechanism_id": "mech_multistream_depth_transport_mcum",
+          "discriminating_criterion": "Monitor exact float64 cumulative mixing sigma_2(M_cum) and jacrev Pi_perp spectral norms at L>=36 to distinguish true multi-stream transport from barycenter contraction."
+        }
+      ],
+      "verified_repo_examples": [
+        "KRAFTON/Raon-1-nano",
+        "Realmbird/mhc-781m-mhc",
+        "sensenova/SenseNova-Loop-9B",
+        "appvoid/bet-10m",
+        "Caiyun-AI/mHC-Pythia-2.8B",
+        "mindchain/qwen35-08b-mhc-track-b-model"
+      ],
+      "linked_observation_ids": [
+        "iter8_finding_mhc_s2_collapse_and_geometry",
+        "iter9_finding_birkhoff_8seed_and_row_softmax",
+        "iter10_finding_multistream_depth_L6_to_L36_transport_and_mcum",
+        "iter10_finding_capacity_prevalence_and_functional_independence",
+        "iter11_finding_multistream_gated_vs_wallclock"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter7",
+        "iter8",
+        "iter9",
+        "iter10",
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "tensor_contract": "X_l in R^{B x T x n x d}, doubly-stochastic H_res in B_n, gain-1 consensus attention, RMS-normalized router.",
+        "scope_boundary": "Iter 10 controlled L=6..36 overturned the Iter 9 L=24 Helmert>row_softmax reversal once width/seq_len/RMS-router were fixed."
+      },
+      "useful_behavior": [
+        "Prevents unconstrained depth explosion (||H_res||_2 <= 1; unconstrained_Hres explodes to cond(J)=1.91e7).",
+        "[v1.0.1 Erratum] Prior Stage 6.3 claim that BvN/Sinkhorn beat row_softmax under bf16 is RETRACTED: bf16_autocast and bf16_weights preserved exact #1-#4 fp32 training ranks; the validation jump was a PyTorch 2.15 MPS torch.no_grad() bf16 SDPA kernel bug at head_dim=16 < 32."
+      ],
+      "resource_optimization_tradeoffs": [
+        "1.814x-1.824x MPS wall-clock overhead at L=24/L=36 causes multistream gated_identity_row_softmax to lose 8/8 to FLOPs/wall-clock-calibrated std_res_wallclock_more_steps (2.35858 vs 2.93257 BPB at L=36)."
+      ],
+      "tested_conditions": [
+        "d=64, n=4, L in {6,12,24,36,48}, fp32 vs bf16_autocast vs bf16_weights, 8 paired seeds, arXiv byte-level T=96."
+      ],
+      "limitations": [
+        "Small-scale byte-level d=64 models sit in the >95% MPS kernel-launch dispatch floor. [v1.0.1 Erratum: Stage 6.3 bf16 collapse was a PyTorch 2.15 MPS torch.no_grad() SDPA kernel bug at head_dim=16 < 32 (fixed via explicit boolean causal attn_mask), NOT BF16 mantissa swamping or missing FP32 master weights.]"
+      ],
+      "unresolved_alternatives": [
+        "Gated-identity Birkhoff chart H_res=(1-g)I + gP may resolve Helmert barycenter collapse."
+      ],
+      "discriminating_followups": [
+        "Test gated_identity_row_softmax at d>=512 with fp32 router logits / mixed-precision guardrails and custom fused routing kernels."
+      ]
+    },
+    {
+      "mechanism_id": "mech_block_attnres_depth_routing",
+      "name": "Block / Full Attention Residuals (Cross-Depth Softmax Routing)",
+      "family_axis": "residual_topology_depth_routing",
+      "computational_interface": {
+        "inputs": "Block summary sequence V_l = [v_0, v_1, ..., v_{K_l-1}] in R^{K_l x d}, learned per-layer query q_l in R^d",
+        "formula": "alpha_l = softmax(q_l^T RMSNorm(V_l)), h_l = sum_i alpha_{l,i} v_i"
+      },
+      "invariants": [
+        "For K_l = 1 (first routed layer over embedding v_0 alone), softmax([s_0]) == [1.0] identically; dL/dq_0 == 0.0 bit-for-bit across all training steps.",
+        "Zero-init query starts at uniform 1/K_l dilution across depth; gain requires alignment with early v_0 direction rather than raw query norm alone (Iter 8 Proxy B)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "agbalu/Masinissa-73M",
+          "finding": "masinissa.layers.0.attention_route.query [512] is bit-for-bit IEEE-754 0.0 (K=1 dead query); 23/24 deeper routes active."
+        },
+        {
+          "repo_id": "AxiomicLabs/GPT-S3-3M",
+          "pinned_sha": "21a3399bbe88",
+          "finding": "2nd-lab replication: transformer.h.0.attn_res_1.query [144] is bit-for-bit IEEE-754 0.0 while all 23 other AttnRes queries have l2=1.05..1.84."
+        },
+        {
+          "repo_id": "Circuits-V2/Meridian-Tiny",
+          "pinned_sha": "7c2347d2b791",
+          "finding": "Clean negative control avoiding K=1 allocation: 5/5 AttnRes queries active (attn_res.0.query l2=0.352)."
+        },
+        {
+          "repo_id": "osunlp/ARLoop-1.2B",
+          "finding": "16/16 probed depth-routing queries active across 147 virtual looped layers; monotonic depth-norm scaling verified across 6 labs."
+        },
+        {
+          "repo_id": "qinfu19/DenseK3-4B",
+          "pinned_sha": "a3a9017fb06d",
+          "finding": "Iter 10 3rd-lab K=1 replication: attnres.sites.0.query [2560] is bit-exact IEEE-754 0.0 (payload SHA-256 84ff92691f90) alongside 13/14 active deeper routing tensors.",
+          "artifact": "corpus/layer3/iter10_capacity_audit/capacity_audit_results.json"
+        },
+        {
+          "repo_id": "d0rj/Kroha-base",
+          "pinned_sha": "b51eea188383",
+          "finding": "Iter 10 4th-lab K=1 replication: model.prelude.attn_res.query [512] is bit-exact IEEE-754 0.0 (payload SHA-256 e5a00aa9991a) alongside 13/14 active deeper routing tensors.",
+          "artifact": "corpus/layer3/iter10_capacity_audit/capacity_audit_results.json"
+        },
+        {
+          "repo_id": "ReckonerLabs/Pascaline-3M",
+          "pinned_sha": "0ea45f9cb1b8",
+          "weights_sha256": "ac7a8615f668",
+          "finding": "Iter 10 CPU clean-room live activation probe: 17 AttnRes query weights are high-rank (erank_ratio=0.9223), depth candidate activations are low-rank (erank_ratio=0.4345, top1_energy=87.67%), yet uniform-average causal ablation triggers KL=4.060 (top1_agreement=14.4%), proving genuine causal depth selectivity.",
+          "artifact": "corpus/layer3/iter10_capacity_audit/functional_independence.json"
+        },
+        {
+          "repo_id": "agbalu/Masinissa-73M",
+          "pinned_sha": "a3f4a0bb3d09",
+          "weights_sha256": "fc97ed4fe249",
+          "finding": "Iter 10 CPU live probe confirms 40/41 active Block-AttnRes queries (erank_ratio=0.6950, 1 dead K=1 query) paired with high-rank attention heads (20x8, erank_ratio=0.9773, mean_abs_cos=0.0403).",
+          "artifact": "corpus/layer3/iter10_capacity_audit/functional_independence.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "degenerate_k1_softmax_dead_query",
+          "mechanism": "Allocating an AttnRes query vector at layer 0 when only K=1 candidate block exists guarantees zero Jacobian forever (replicated in Masinissa-73M and GPT-S3-3M)."
+        },
+        {
+          "mode": "uniform_dilution_at_large_k",
+          "mechanism": "Zero-initialized queries dilute signal by 1/K_l at deep layers until gradient alignment builds."
+        }
+      ],
+      "alternative_explanations": [
+        "Monotonic depth-norm scaling across 6 labs can reflect increasing layer-output variance as well as sharper depth selectivity."
+      ],
+      "epistemic_boundaries": [
+        "K=1 dead query is a mathematical identity verified passively in 2 independent checkpoints; depth-norm correlations are observational.",
+        "K=1 dead AttnRes query is now independently replicated in 4 labs (Masinissa-73M, GPT-S3-3M, DenseK3-4B, Kroha-base); live causal ablation KL=4.060 is verified on Pascaline-3M (CPU clean-room, 6 prompts)."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_adaptive_depth_looped",
+          "discriminating_criterion": "Measure whether pass-indexed AttnRes over looped virtual depths (ARLoop-1.2B) outperforms fixed residual skips at matched parameter count and FLOPs."
+        }
+      ],
+      "verified_repo_examples": [
+        "yandex/AliceAI-Foundation-80B-A3B-Base",
+        "agbalu/Masinissa-73M",
+        "AxiomicLabs/GPT-S3-3M",
+        "Circuits-V2/Meridian-Tiny",
+        "osunlp/ARLoop-1.2B",
+        "Zyphra/ZONOS3-Mini-hf",
+        "qinfu19/DenseK3-4B",
+        "d0rj/Kroha-base",
+        "ReckonerLabs/Pascaline-3M"
+      ],
+      "linked_observation_ids": [
+        "iter8_finding_attnres_orientation_and_mlp_routing",
+        "iter9_finding_symmetry_generalization_4families",
+        "iter10_finding_capacity_prevalence_and_functional_independence"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "inputs": "Block summary sequence V_l = [v_0, v_1, ..., v_{K_l-1}] in R^{K_l x d}, learned per-layer query q_l in R^d",
+        "formula": "alpha_l = softmax(q_l^T RMSNorm(V_l)), h_l = sum_i alpha_{l,i} v_i"
+      },
+      "useful_behavior": [
+        "For K_l = 1 (first routed layer over embedding v_0 alone), softmax([s_0]) == [1.0] identically; dL/dq_0 == 0.0 bit-for-bit across all training steps.",
+        "Zero-init query starts at uniform 1/K_l dilution across depth; gain requires alignment with early v_0 direction rather than raw query norm alone (Iter 8 Proxy B)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "degenerate_k1_softmax_dead_query",
+        "uniform_dilution_at_large_k"
+      ],
+      "tested_conditions": [
+        "yandex/AliceAI-Foundation-80B-A3B-Base",
+        "agbalu/Masinissa-73M",
+        "AxiomicLabs/GPT-S3-3M"
+      ],
+      "limitations": [
+        "K=1 dead query is a mathematical identity verified passively in 2 independent checkpoints; depth-norm correlations are observational.",
+        "K=1 dead AttnRes query is now independently replicated in 4 labs (Masinissa-73M, GPT-S3-3M, DenseK3-4B, Kroha-base); live causal ablation KL=4.060 is verified on Pascaline-3M (CPU clean-room, 6 prompts)."
+      ],
+      "unresolved_alternatives": [
+        "Monotonic depth-norm scaling across 6 labs can reflect increasing layer-output variance as well as sharper depth selectivity."
+      ],
+      "discriminating_followups": [
+        "Measure whether pass-indexed AttnRes over looped virtual depths (ARLoop-1.2B) outperforms fixed residual skips at matched parameter count and FLOPs."
+      ]
+    },
+    {
+      "mechanism_id": "mech_recurrent_delta_kda_memory",
+      "name": "Gated Delta-Rule & Per-Channel Key-Decay Linear Recurrence (KDA / GDN / GLA / Surprise-Gated / Dual-Bank)",
+      "family_axis": "sequence_mixer_recurrent_memory",
+      "computational_interface": {
+        "state": "S_t in R^{H x d_k x d_v} fast associative memory matrix per head",
+        "additive_gla": "S_t = gamma_t * S_{t-1} + beta_t * k_t v_t^T",
+        "scalar_gdn": "S_t = gamma_t * S_{t-1} + beta_t * k_t (v_t - S_{t-1}^T k_t)^T",
+        "per_channel_kda": "S_t = diag(gamma_t^{(c)}) S_{t-1} + beta_t * k_t (v_t - S_{t-1}^T k_t)^T (fine-grained per-key-channel forgetting)"
+      },
+      "invariants": [
+        "With absolute positional shortcuts removed (NoPE Exp R2, rho=0.80 + active distractors, 8 seeds), BOTH additive GLA (id_hm=0.1128, ood_hm=0.1123, 8/8 collapses) AND scalar GDN (id_hm=0.1153, ood_hm=0.1214, 8/8 collapses) AND surprise_gated_gdn (0.1106, 8/8 collapses) fail completely on untouched retention \u2014 proving scalar head-level decay previously relied on absolute position shortcuts!",
+        "Per-channel KDA achieves near-perfect ID (0.9961 HM) AND lossless 3.4x OOD 48-distractor extrapolation (0.9947 HM, ood_ret=0.9897, 0/8 collapses, +0.8733 vs scalar GDN, p=0.00781, 8/8 seeds), AND unanimously wins 8/8 seeds on real English natural language (Exp R3 arxiv_papers: val_bpb=2.5967 vs GDN 2.6612, delta=-0.0644 BPB, p=0.00781; vs GLA 2.7742, -0.1775 BPB).",
+        "Pure individual per-channel KDA beats every tested combination on BOTH NoPE R2 OOD (0.9947 vs combo_surprise_kda 0.9118, 3:1 hybrid 0.9630, 3:1+surprise 0.9677) and real NL R3 (2.5967 vs 3:1 hybrid 2.6637); dual_bank_fast_slow partially rescues NoPE R2 (0.5765 OOD, p=0.0156, 7/8 vs GDN) by splitting fast/slow heads, confirming multi-timescale decay is the causal mechanism.",
+        "Iter 10 strict <=0.114% parameter-matched 8-seed NoPE contractive WY sweep (d=96, H=4, d_h=24, short_conv k=3; arXiv split d127ecd9cc4d/198bb390bd39, docs+code split a59ceb8e0061/09f9d56c19ac) refines Iter 9: full 24-DoF full_channel_kda NEVER beats low-DoF per-head grouped decay (grouped_gdn_g2 / grouped_gdn_g4) on any of 4 benchmarks; grouped_gdn_g2 beats full_channel_kda on randomized R10-A ID16 (+0.2341, p=0.0469) & OOD48 (+0.2442, p=0.0391) and arXiv T=512 (-0.01963 BPB, p=0.01562, 7/8), while grouped_gdn_g4 beats scalar_gdn on HF docs+code T=256 (-0.01378 BPB, p=0.04688, 7/8)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "ReckonerLabs/Pascaline-3M",
+          "finding": "Input-conditioned KDA lengthens effective memory half-life 1.6x-2.7x dynamically relative to static A_log."
+        },
+        {
+          "repo_id": "moonshotai/Kimi-K3",
+          "finding": "Static A_log[128] exhibits 71-token baseline half-life plus 32/128 trailing exact zeros (padded_unused_tail)."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "gla_correlated_overwrite_retention_collapse",
+          "mechanism": "Without Householder/delta error subtraction, overwriting a correlated key forces rapid global decay that erases untouched keys (8/8 seed collapse in Exp R2)."
+        },
+        {
+          "mode": "heuristic_surprise_gate_over_suppression",
+          "mechanism": "Error-norm sigmoid gating suppresses legitimate updates during end-to-end SGD training on real NL (+0.0336 BPB worse than GDN, 0/8 wins)."
+        },
+        {
+          "mode": "scalar_decay_position_invariant_collapse",
+          "mechanism": "Under NoPE (no absolute positional shortcuts), scalar-decay GDN collapses 8/8 seeds on correlated overwrites + active distractors (id_ret=0.0613, ood_ret=0.0647), because a single head decay cannot simultaneously erase distractor subspace and preserve untouched entity subspace without per-channel key decay (KDA)."
+        },
+        {
+          "mode": "full_channel_kda_ffn_width_budget_tax",
+          "mechanism": "Under strict <=0.114% parameter parity, allocating 24-DoF per-head gate projections shrinks FFN hidden width (d_ff 192->146), causing full_channel_kda to trail scalar_gdn on arXiv T=256 (+0.01729 BPB, p=0.0469) and grouped_gdn_g2 on arXiv T=512 (+0.01963 BPB, p=0.0156) and R10-A."
+        },
+        {
+          "mode": "gla_grouped_g4_nl_retention_penalty",
+          "mechanism": "Even with 4-group decay and short_conv, additive GLA (gla_grouped_g4) trails Delta-rule variants by +0.116 to +0.151 BPB (p=0.00781, 0/8 wins) across all 3 real NL benchmarks despite leading synthetic R10-A ID16 (0.8527)."
+        },
+        {
+          "mode": "nope_3to1_hybrid_short_to_mid_context_tax",
+          "mechanism": "Replacing 1 of 4 recurrent layers with pure NoPE causal attention (hybrid_3to1_best_nope) worsens val_bpb on all 3 NL tasks up to T=512 (+0.0407 arXiv T=256 p=0.00781; +0.0390 arXiv T=512 p=0.0156; +0.0274 docs+code T=256 p=0.00781)."
+        }
+      ],
+      "alternative_explanations": [
+        "3:1 KDA+NoPE hybrid trailed pure 4L KDA by +0.0670 BPB at short context T=96 (Exp R3), likely because global softmax attention pays an opportunity cost at short context before long-context (>1K) retrieval advantages emerge.",
+        "Per-channel KDA uses +10.6% more parameters than scalar GDN (371K vs 335K) for d-dimensional gate_proj; parameter-matched channel-shared projections could further isolate capacity vs per-channel selectivity.",
+        "Iter 9's +10.6% extra parameter budget in KDA plus non-contractive pre-decay Delta formulation and fixed synthetic write/query positions explain its apparent gap over scalar/grouped GDN."
+      ],
+      "epistemic_boundaries": [
+        "Exp R1 is exact f64 operator math; Exp R2 (NoPE, 48-distractor OOD) and Exp R3 (real arXiv byte-level NL, T=96) are 8-seed matched-compute 4-layer models (~335K-371K params).",
+        "Iter 10 recurrent DoF findings (corpus/layer3/iter10_recurrent_dof/recurrent_dof_results.json) hold at 4-layer d=96 (~316K-330K params, byte-level T<=512, pure NoPE) under strict FFN-width parameter matching; RoPE hybrids at T>=2048 or larger d_model remain open."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_kv_compression_sparse_attn",
+          "discriminating_criterion": "Evaluate 3:1 KDA + NoPE/SWA hybrid vs pure KDA across context lengths T in {80, 512, 2048, 8192} to locate the exact crossover length where attention layers outperform extra KDA layers."
+        },
+        {
+          "target_mechanism_id": "mech_grouped_decay_dof_memory",
+          "discriminating_criterion": "Compare G=2/G=4 per-head grouped decay against full d_h-DoF KDA at fixed total parameters and >=1B scale on long-context (>4K) associative recall + code modeling."
+        }
+      ],
+      "verified_repo_examples": [
+        "ReckonerLabs/Pascaline-3M",
+        "moonshotai/Kimi-K3",
+        "arcee-ai/AFM-4.5B-Base-KDA-NoPE",
+        "Blockway/Agens-Volundr-32B-v1",
+        "AI45Research/Safin-1-35B-A3B"
+      ],
+      "linked_observation_ids": [
+        "iter8_finding_kda_decay_and_distractor_householder",
+        "iter9_finding_recurrent_8seed_kda_dominance",
+        "iter10_finding_recurrent_dof_strict_param_parity"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "state": "S_t in R^{H x d_k x d_v} fast associative memory matrix per head",
+        "additive_gla": "S_t = gamma_t * S_{t-1} + beta_t * k_t v_t^T",
+        "scalar_gdn": "S_t = gamma_t * S_{t-1} + beta_t * k_t (v_t - S_{t-1}^T k_t)^T",
+        "per_channel_kda": "S_t = diag(gamma_t^{(c)}) S_{t-1} + beta_t * k_t (v_t - S_{t-1}^T k_t)^T (fine-grained per-key-channel forgetting)"
+      },
+      "useful_behavior": [
+        "With absolute positional shortcuts removed (NoPE Exp R2, rho=0.80 + active distractors, 8 seeds), BOTH additive GLA (id_hm=0.1128, ood_hm=0.1123, 8/8 collapses) AND scalar GDN (id_hm=0.1153, ood_hm=0.1214, 8/8 collapses) AND surprise_gated_gdn (0.1106, 8/8 collapses) fail completely on untouched retention \u2014 proving scalar head-level decay previously relied on absolute position shortcuts!",
+        "Per-channel KDA achieves near-perfect ID (0.9961 HM) AND lossless 3.4x OOD 48-distractor extrapolation (0.9947 HM, ood_ret=0.9897, 0/8 collapses, +0.8733 vs scalar GDN, p=0.00781, 8/8 seeds), AND unanimously wins 8/8 seeds on real English natural language (Exp R3 arxiv_papers: val_bpb=2.5967 vs GDN 2.6612, delta=-0.0644 BPB, p=0.00781; vs GLA 2.7742, -0.1775 BPB)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "gla_correlated_overwrite_retention_collapse",
+        "heuristic_surprise_gate_over_suppression"
+      ],
+      "tested_conditions": [
+        "ReckonerLabs/Pascaline-3M",
+        "moonshotai/Kimi-K3",
+        "arcee-ai/AFM-4.5B-Base-KDA-NoPE"
+      ],
+      "limitations": [
+        "Exp R1 is exact f64 operator math; Exp R2 (NoPE, 48-distractor OOD) and Exp R3 (real arXiv byte-level NL, T=96) are 8-seed matched-compute 4-layer models (~335K-371K params).",
+        "Iter 10 recurrent DoF findings (corpus/layer3/iter10_recurrent_dof/recurrent_dof_results.json) hold at 4-layer d=96 (~316K-330K params, byte-level T<=512, pure NoPE) under strict FFN-width parameter matching; RoPE hybrids at T>=2048 or larger d_model remain open."
+      ],
+      "unresolved_alternatives": [
+        "3:1 KDA+NoPE hybrid trailed pure 4L KDA by +0.0670 BPB at short context T=96 (Exp R3), likely because global softmax attention pays an opportunity cost at short context before long-context (>1K) retrieval advantages emerge.",
+        "Per-channel KDA uses +10.6% more parameters than scalar GDN (371K vs 335K) for d-dimensional gate_proj; parameter-matched channel-shared projections could further isolate capacity vs per-channel selectivity.",
+        "Iter 9's +10.6% extra parameter budget in KDA plus non-contractive pre-decay Delta formulation and fixed synthetic write/query positions explain its apparent gap over scalar/grouped GDN."
+      ],
+      "discriminating_followups": [
+        "Evaluate 3:1 KDA + NoPE/SWA hybrid vs pure KDA across context lengths T in {80, 512, 2048, 8192} to locate the exact crossover length where attention layers outperform extra KDA layers.",
+        "Compare G=2/G=4 per-head grouped decay against full d_h-DoF KDA at fixed total parameters and >=1B scale on long-context (>4K) associative recall + code modeling."
+      ]
+    },
+    {
+      "mechanism_id": "mech_differential_attention",
+      "name": "Paired-Head Differential Attention & Bilinear Lambda Parameterization",
+      "family_axis": "attention_noise_cancellation",
+      "computational_interface": {
+        "inputs": "Paired queries/keys (Q1, Q2, K1, K2) and values V",
+        "formula": "Attn = (softmax(Q1 K1^T / sqrt(d)) - lambda * softmax(Q2 K2^T / sqrt(d))) V; lambda = exp(lq1 . lk1) - exp(lq2 . lk2) + lambda_init"
+      },
+      "invariants": [
+        "If lq1 = lk1 = 0 and lq2 = lk2 = 0 at initialization, d(lq1 . lk1)/dlq1 = lk1 = 0 AND d(lq1 . lk1)/dlk1 = lq1 = 0 identically in IEEE-754 -> exact bilinear saddle locking lambda == lambda_init permanently.",
+        "Initializing one factor non-zero (single_zero_safe: lq ~ N(0, 0.1), lk = 0) preserves identical step-0 forward output lambda(0) == lambda_init while breaking the saddle; Ye et al. N(0, 0.1) on all four vectors improves 8-seed associative recall loss by -0.1063 (p=0.0234, 7/8 seeds)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "AnveshAI/AnveshAI-CoderLM-0.1B",
+          "pinned_sha": "6ab27ebe4bf3",
+          "finding": "Static AST flagged modeling_anveshai.py:L101-140 initializing lambda_q1/k1/q2/k2 = torch.zeros(64). Passive HTTP 206 safetensors audit confirmed 20/20 probed lambda tensors (1,280 params) remained bit-for-bit IEEE-754 0.0 after full training."
+        },
+        {
+          "repo_id": "OpenMOSE/RWKV-Gemma-5B-E2B-Preview-0.1",
+          "pinned_sha": "f9414d9732f8",
+          "finding": "Iter 10 unprobed T2 screen surfaced 1/8 (12.5%) collapse: layers.{4,9}.self_attn.tiny_g1 [512,128] collapsed to extreme low-rank subspaces (erank_ratio=0.0883 / 0.0494, payload SHA-256 95242f9c56f2 / d6707a42f017), while 7/8 other T2-flagged repos remained active and high-rank.",
+          "artifact": "corpus/layer3/iter10_capacity_audit/capacity_audit_results.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "double_zero_bilinear_saddle_lock",
+          "mechanism": "Zero-initializing both vectors in the bilinear exponent traps all 4 lambda vectors at exact 0.0 forever across 8/8 seeds (Intervention D) and in real trained AnveshAI-CoderLM-0.1B."
+        }
+      ],
+      "alternative_explanations": [
+        "In an isolated checkpoint without source code, all-zero lambda vectors could reflect frozen optimizer groups; static source verification of torch.zeros(head_dim) in __init__ rules out freezing and confirms init saddle."
+      ],
+      "epistemic_boundaries": [
+        "Real-world checkpoint lock is empirically verified on AnveshAI-CoderLM-0.1B; task-loss penalty (-0.1063, p=0.0234) is measured on an 8-seed synthetic associative recall benchmark.",
+        "Iter 10 T2 unprobed audit (1/8 confirmed collapse, Wilson 95% CI [2.24, 47.09]) confirms static AST T2 flags are an upper-bound screen; passive weight verification is mandatory per checkpoint."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_kv_compression_sparse_attn",
+          "discriminating_criterion": "Test whether active learned Differential Attention (ye_et_al_normal_0p1) improves needle-in-haystack retrieval inside YOCO/SambaY cross-layer shared KV caches (Phi-4-mini-flash-reasoning)."
+        }
+      ],
+      "verified_repo_examples": [
+        "AnveshAI/AnveshAI-CoderLM-0.1B",
+        "microsoft/Phi-4-mini-flash-reasoning",
+        "Motif-Technologies/Motif-2.6B",
+        "OpenMOSE/RWKV-Gemma-5B-E2B-Preview-0.1"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_symmetry_generalization_4families",
+        "iter10_finding_capacity_prevalence_and_functional_independence"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "inputs": "Paired queries/keys (Q1, Q2, K1, K2) and values V",
+        "formula": "Attn = (softmax(Q1 K1^T / sqrt(d)) - lambda * softmax(Q2 K2^T / sqrt(d))) V; lambda = exp(lq1 . lk1) - exp(lq2 . lk2) + lambda_init"
+      },
+      "useful_behavior": [
+        "If lq1 = lk1 = 0 and lq2 = lk2 = 0 at initialization, d(lq1 . lk1)/dlq1 = lk1 = 0 AND d(lq1 . lk1)/dlk1 = lq1 = 0 identically in IEEE-754 -> exact bilinear saddle locking lambda == lambda_init permanently.",
+        "Initializing one factor non-zero (single_zero_safe: lq ~ N(0, 0.1), lk = 0) preserves identical step-0 forward output lambda(0) == lambda_init while breaking the saddle; Ye et al. N(0, 0.1) on all four vectors improves 8-seed associative recall loss by -0.1063 (p=0.0234, 7/8 seeds)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "double_zero_bilinear_saddle_lock"
+      ],
+      "tested_conditions": [
+        "AnveshAI/AnveshAI-CoderLM-0.1B",
+        "microsoft/Phi-4-mini-flash-reasoning",
+        "Motif-Technologies/Motif-2.6B"
+      ],
+      "limitations": [
+        "Real-world checkpoint lock is empirically verified on AnveshAI-CoderLM-0.1B; task-loss penalty (-0.1063, p=0.0234) is measured on an 8-seed synthetic associative recall benchmark.",
+        "Iter 10 T2 unprobed audit (1/8 confirmed collapse, Wilson 95% CI [2.24, 47.09]) confirms static AST T2 flags are an upper-bound screen; passive weight verification is mandatory per checkpoint."
+      ],
+      "unresolved_alternatives": [
+        "In an isolated checkpoint without source code, all-zero lambda vectors could reflect frozen optimizer groups; static source verification of torch.zeros(head_dim) in __init__ rules out freezing and confirms init saddle."
+      ],
+      "discriminating_followups": [
+        "Test whether active learned Differential Attention (ye_et_al_normal_0p1) improves needle-in-haystack retrieval inside YOCO/SambaY cross-layer shared KV caches (Phi-4-mini-flash-reasoning)."
+      ]
+    },
+    {
+      "mechanism_id": "mech_speculative_rejection_memory",
+      "name": "Speculative Multi-Token Prediction, Exact Leviathan Verification & Conditional Rejection-Memory Reuse",
+      "family_axis": "decoding_future_token_prediction",
+      "computational_interface": {
+        "draft_step": "Produce K candidate tokens x_1..x_K with draft probs q_1..q_K (optionally conditioning on previous rejected token/state or halting early via confidence threshold)",
+        "exact_verify": "Accept x_j w.p. min(1, p_j(x_j)/q_j(x_j)); upon first rejection resample from norm(max(0, p_j - q_j)) -> exact target distribution p(x) guaranteed",
+        "approx_verify": "Relaxed threshold alpha * q_j inflates tau while systematically shifting output distribution"
+      },
+      "invariants": [
+        "Exact Leviathan sampling preserves target distribution to Monte Carlo noise (TV=0.0081, KL=0.00044 at N=20,000), whereas relaxed approx (alpha=0.55) inflates acceptance +10.8% at 11.9x TV distortion (0.0965) and 77x KL (0.0341), worsening real-NL target NLL by +0.0675 to +0.1542 across all 7 drafters.",
+        "Exact EAGLE train/inference feature alignment ((h_{t-1}, emb(x_t)) -> x_{t+1..t+K}) is critical: fixing off-by-1 stale-hidden mismatch raised greedy tau from 1.03-1.17 to 2.00-3.44 and exact T=0.8 tau from 1.17-1.53 to 1.81-2.89.",
+        "Under exact EAGLE alignment and zero-parameter-confound same-weight runtime ablations (has_mem=1 vs 0), single-token rejected-ID conditioning is NULL on every architecture: parallel (-0.0001, p=0.996), sequential Transformer (-0.0233 exact p=0.724; +0.0241 greedy p=0.071), and recurrent MLP (-0.0629 exact p=0.593) \u2014 confirming that in exact Markov LMs, once (h_{t-1}, x_t) is aligned, rejected token IDs carry zero extra mutual information about x_{>t} unless future target KV states are recycled.",
+        "Attention-free recurrent_mlp_draft (6.7% target params, 0 draft KV) decisively beats 2x-larger seq_transformer_draft (13.9% params) by +0.6129 exact tok/step (2.762 vs 2.173, p<0.0001, 40/48 prompts; greedy 3.440 vs 2.683), reaching 2.12x-2.40x projected BW-bound speedup (20x-50x target ratios); adaptive confidence cuts compute FLOPs -32.3% (3.10x -> 2.10x).",
+        "Iter 10 real KV-cached 1.7B subword benchmark (SmolLM2-1.7B-Instruct V=49,152 & Qwen3-1.7B V=151,936, batch=1 Apple MPS bf16, eval_content_sha256=6dd63d5abf7d) refines Iter 9's theoretical 2.12x-2.40x BW projection to 1.04x-1.10x achieved wall-clock: exact 16,384 train-frequency shortlist + K=3 recurrent_mlp_draft hits 1.1025x total (1.1061x decode, 134.5 tok/s) on SmolLM2 greedy and 1.0861x greedy / 1.0397x exact T=0.8 Leviathan (100.0 / 95.0 tok/s) on Qwen3, while full-vocab K=5 is slower than AR (0.787x-0.923x) due to 152K lm_head overhead.",
+        "Iter 10 prefix-violation audit proves uncropped rejected target KV breaks exact decoding (65% greedy divergence, mean KL=2.226, max logit diff 16.5-19.4 on SmolLM2), and valid prefix-clean Stage 2 target-hidden recycling (`cache.crop`) is causally NULL or slightly negative on same-weight ablations across BOTH 1.7B models (greedy tau -0.0215..-0.0333, throughput -3.11..-19.87 tok/s, p<=0.0005)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "finding": "Passive HTTP 206 confirmed 6/6 mtp.{0,1,2}.ffn.gate.bias & bias_vl [128] are exact IEEE-754 0.0 (unupdated aux load-balancing buffers on MTP heads)."
+        },
+        {
+          "repo_id": "ByteDance/Ouro-1.4B",
+          "finding": "Iter 8 passive safetensors audit confirmed 10 flagship future-token checkpoints' actual MTP/draft weight topologies."
+        },
+        {
+          "repo_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "finding": "Exactness verified 6/6 arms 100.0% fp32 vs AR_1tok & 16/16 arms 100.0% bf16 fixed-width (3,072/3,072 tok); K=3 shortlist recurrent_mlp_draft achieves 1.1025x total speedup (134.49 vs 121.99 tok/s) while Stage 2 recycling hurts greedy tau (-0.0316, p=0.0193) and tok/s (-7.54, p=0.00025).",
+          "artifact": "corpus/layer3/iter10_speculative_kv/speculative_kv_results.json"
+        },
+        {
+          "repo_id": "Qwen/Qwen3-1.7B",
+          "finding": "Exact 16,384 shortlist cuts draft lm_head latency 3.27x (3.95->1.21 ms/round at K=5), lifting K=5 recurrent_mlp_draft +24.67 tok/s (48/48 prompts, p=0.00025) with null tau change (-0.0078, p=0.185); K=3 shortlist reaches 1.0861x greedy & 1.0397x exact T=0.8 while Stage 2 recycling is null/negative (shortlist greedy tau -0.0238 p=0.0865, tok/s -3.11 p=0.0005).",
+          "artifact": "corpus/layer3/iter10_speculative_kv/speculative_kv_results.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "single_token_rejection_memory_markov_null",
+          "mechanism": "Under properly EAGLE-aligned (h_{t-1}, x_t) inputs, conditioning h_0 on the previously rejected token ID yields zero causal tau improvement on same-weight ablations (p=0.59-0.996) and degrades greedy seq_transformer (-0.611, p<0.0001); earlier +0.100 gain was an artifact of off-by-1 stale-hidden misalignment."
+        },
+        {
+          "mode": "compute_bound_and_small_model_wallclock_overhead",
+          "mechanism": "Speculative verification spends 2.10x-3.49x compute-bound FLOPs and incurs small-model MPS kernel-launch overhead at 3.91M scale without KV cache; net wall-clock speedups require large bandwidth-bound target/draft ratios (>=20x-50x, where recurrent_mlp reaches 2.12x-2.40x)."
+        },
+        {
+          "mode": "approximate_verification_distribution_shift",
+          "mechanism": "Relaxing Leviathan acceptance (alpha=0.55) inflates tau headline numbers while degrading target-model NLL by +0.068 to +0.154 across every drafter."
+        },
+        {
+          "mode": "large_subword_lm_head_draft_bottleneck",
+          "mechanism": "On Qwen3-1.7B (V=151,936), full-vocab draft lm_head consumes 3.95 ms/round (18.8% of round latency at K=5), erasing speculative savings unless exact train-frequency shortlist projection (V_short=16,384) is used."
+        },
+        {
+          "mode": "prefix_clean_target_hidden_recycling_null_at_1p7b",
+          "mechanism": "Recycling rejected-branch target hidden summaries while keeping target KV 100% prefix-clean via cache.crop produces zero or negative tau delta and statistically significant throughput loss (-3.1 to -19.9 tok/s, p<=0.0005) on both SmolLM2-1.7B and Qwen3-1.7B."
+        }
+      ],
+      "alternative_explanations": [
+        "Real-world DNeo rejection-memory reuse recycles multi-token target KV cache slices from rejected branches rather than feeding only the single rejected token ID back into h_0; KV-recycling reuse on tree/block verification remains a distinct hypothesis for multi-billion-parameter KV-cached decoding.",
+        "Real-NL benchmark used byte-level vocab (128) on a 3.91M target LM; BPE subword vocabularies (32K-128K) have higher per-token entropy and larger target/draft ratios."
+      ],
+      "epistemic_boundaries": [
+        "Exact-vs-approx TV/KL proof is mathematical; real-NL drafter comparisons are controlled EAGLE-aligned 48-prompt MPS benchmarks on paper-disjoint arXiv abstracts (target val_bpb=2.112) with same-weight runtime ablations.",
+        "Iter 10 achieved wall-clock speedups (1.04x-1.10x) are measured strictly at batch_size=1 in bfloat16 on Apple M5 Ultra MPS on two 1.7B LLMs; 7B-70B targets or CUDA/TensorRT fused kernels have larger target/draft cost ratios.",
+        "[v1.0.1 Erratum] Historical Card 5 links (iter8_finding_future_token_benchmark_and_taxonomy [L149], iter9_finding_speculative_rejection_memory_synergy [L160], iter10_finding_speculative_kv_subword_1p7b_shortlist_and_recycle_null [L214]) were all superseded/qualified; superseding records iter9_finding_v2_speculative_eagle_aligned_reversal and iter11_r3_erratum_speculative_3way_verification are now explicitly linked."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_recurrent_delta_kda_memory",
+          "discriminating_criterion": "Replace the sequential Transformer drafter with a lightweight KDA or attention-free recurrent MLP drafter + rejection memory to test whether O(1)-state drafters retain the +0.100 tau gain at half the draft latency."
+        },
+        {
+          "target_mechanism_id": "mech_subword_kv_speculative_shortlist",
+          "discriminating_criterion": "Measure whether exact shortlist + K=3 recurrent_mlp_draft scales achieved speedup above 1.5x on >=7B targets where verify latency dominates draft overhead."
+        }
+      ],
+      "verified_repo_examples": [
+        "HYHPING2023/checkpoint-draft-dflash2",
+        "SJTU-DAI-Sys/Qwen3.5-4B-DLite",
+        "z-lab/Qwen3-8B-DFlash-b16",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+        "Qwen/Qwen3-1.7B"
+      ],
+      "linked_observation_ids": [
+        "iter8_finding_future_token_benchmark_and_taxonomy",
+        "iter9_finding_speculative_rejection_memory_synergy",
+        "iter10_finding_speculative_kv_subword_1p7b_shortlist_and_recycle_null",
+        "iter9_finding_v2_speculative_eagle_aligned_reversal",
+        "iter11_r3_erratum_speculative_3way_verification"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "draft_step": "Produce K candidate tokens x_1..x_K with draft probs q_1..q_K (optionally conditioning on previous rejected token/state or halting early via confidence threshold)",
+        "exact_verify": "Accept x_j w.p. min(1, p_j(x_j)/q_j(x_j)); upon first rejection resample from norm(max(0, p_j - q_j)) -> exact target distribution p(x) guaranteed",
+        "approx_verify": "Relaxed threshold alpha * q_j inflates tau while systematically shifting output distribution"
+      },
+      "useful_behavior": [
+        "Exact Leviathan sampling preserves target distribution to Monte Carlo noise (TV=0.0081, KL=0.00044 at N=20,000), whereas relaxed approx (alpha=0.55) inflates acceptance +10.8% at 11.9x TV distortion (0.0965) and 77x KL (0.0341), worsening real-NL target NLL by +0.0675 to +0.1542 across all 7 drafters.",
+        "Exact EAGLE train/inference feature alignment ((h_{t-1}, emb(x_t)) -> x_{t+1..t+K}) is critical: fixing off-by-1 stale-hidden mismatch raised greedy tau from 1.03-1.17 to 2.00-3.44 and exact T=0.8 tau from 1.17-1.53 to 1.81-2.89."
+      ],
+      "resource_optimization_tradeoffs": [
+        "single_token_rejection_memory_markov_null",
+        "compute_bound_and_small_model_wallclock_overhead"
+      ],
+      "tested_conditions": [
+        "HYHPING2023/checkpoint-draft-dflash2",
+        "SJTU-DAI-Sys/Qwen3.5-4B-DLite",
+        "z-lab/Qwen3-8B-DFlash-b16"
+      ],
+      "limitations": [
+        "Exact-vs-approx TV/KL proof is mathematical; real-NL drafter comparisons are controlled EAGLE-aligned 48-prompt MPS benchmarks on paper-disjoint arXiv abstracts (target val_bpb=2.112) with same-weight runtime ablations.",
+        "Iter 10 achieved wall-clock speedups (1.04x-1.10x) are measured strictly at batch_size=1 in bfloat16 on Apple M5 Ultra MPS on two 1.7B LLMs; 7B-70B targets or CUDA/TensorRT fused kernels have larger target/draft cost ratios.",
+        "[v1.0.1 Erratum] Historical Card 5 links (iter8_finding_future_token_benchmark_and_taxonomy [L149], iter9_finding_speculative_rejection_memory_synergy [L160], iter10_finding_speculative_kv_subword_1p7b_shortlist_and_recycle_null [L214]) were all superseded/qualified; superseding records iter9_finding_v2_speculative_eagle_aligned_reversal and iter11_r3_erratum_speculative_3way_verification are now explicitly linked."
+      ],
+      "unresolved_alternatives": [
+        "Real-world DNeo rejection-memory reuse recycles multi-token target KV cache slices from rejected branches rather than feeding only the single rejected token ID back into h_0; KV-recycling reuse on tree/block verification remains a distinct hypothesis for multi-billion-parameter KV-cached decoding.",
+        "Real-NL benchmark used byte-level vocab (128) on a 3.91M target LM; BPE subword vocabularies (32K-128K) have higher per-token entropy and larger target/draft ratios."
+      ],
+      "discriminating_followups": [
+        "Replace the sequential Transformer drafter with a lightweight KDA or attention-free recurrent MLP drafter + rejection memory to test whether O(1)-state drafters retain the +0.100 tau gain at half the draft latency.",
+        "Measure whether exact shortlist + K=3 recurrent_mlp_draft scales achieved speedup above 1.5x on >=7B targets where verify latency dominates draft overhead."
+      ]
+    },
+    {
+      "mechanism_id": "mech_hard_vs_soft_capacity_traps",
+      "name": "Taxonomy of Unused Nominal Capacity Traps (Hard IEEE-754 Saddles vs Soft Permutation Symmetry)",
+      "family_axis": "initialization_and_training_dynamics",
+      "computational_interface": {
+        "classes": [
+          "T1_multi_stream_symmetry_lock (59 static findings / 48 repos)",
+          "T2_double_zero_bilinear_saddle (85 static findings / 59 repos)",
+          "T3_degenerate_k1_or_zero_router (70 static findings / 61 repos)",
+          "T4_unreferenced_init_parameter (816 static findings / 659 repos)"
+        ],
+        "negative_control": "Safe single-zero LoRA/residual init (128 static controls exempted via asym_init_attrs tracking)"
+      },
+      "invariants": [
+        "Hard IEEE-754 Exact Traps (double-zero bilinear A=0,B=0; identical-expert zero-router MoE; K=1 softmax) produce exact 0.0 gradients so AdamW computes 0.0/(0+eps)=0.0 and NEVER escapes across 8/8 seeds.",
+        "Breaking hard traps yields unanimous 8/8-seed task-loss gains (Intervention B bilinear: -0.7018, p=0.00781; Intervention C MoE: -0.2093 to -0.2301, p=0.00781; Intervention D AnveshAI DiffAttn: -0.1063, p=0.0234, 7/8).",
+        "Soft Permutation-Equivariant Sinkhorn Traps (Intervention A) exhibit exact 0.0 p_pre/p_post gradients yet 7.98e-8 fp32 Sinkhorn backward rounding noise on r_log, which AdamW (eps=1e-8) amplifies into spontaneous escape in fp32 (whereas bf16 / n=2 locks permanently as in bet-10m).",
+        "Iter 10 scaled 53-checkpoint passive HTTP 206 audit (51 audited OK, 710 SHA-256-verified raw slices, 39.78 MB wire, 6-class taxonomy) establishes Wilson-95% prevalence strictly by cohort: targeted Iter-9 anchors 3/3 (100% [43.85, 100.0]), targeted unprobed T1-T4 5/31 (16.13% [7.09, 32.63]) confirmed mathematical lock or symmetry collapse (11/31 = 35.48% any unused incl. T4 redundant/frozen), vs stratified random controls 0/17 (0.00% [0.00, 18.43]) locked/collapsed (1/17 = 5.88% inactive auxiliary).",
+        "Across 195 passive component weight groups (44 stacked cross-layer + 151 direct 2D), 144 are functionally independent high-rank, 20 functionally redundant low-rank, 19 collapsed/dead, and 12 moderately correlated; CPU live causal ablations confirm exact dead-stream equivalence in bet-10m (KL=0.0) vs strong causal routing in Pascaline-3M (KL=4.060)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "AnveshAI/AnveshAI-CoderLM-0.1B",
+          "finding": "20/20 bilinear lambda vectors exact IEEE-754 0.0 (T2 confirmed in wild)."
+        },
+        {
+          "repo_id": "AxiomicLabs/GPT-S3-3M",
+          "finding": "1/24 K=1 AttnRes query exact IEEE-754 0.0 (T3 replicated across 2nd lab)."
+        },
+        {
+          "repo_id": "agbalu/Masinissa-73M",
+          "finding": "1/24 K=1 DepthAttention query exact IEEE-754 0.0 (T3 confirmed)."
+        },
+        {
+          "repo_id": "appvoid/bet-10m",
+          "finding": "S_2 mHC router row symmetry + base_pre=0.0 (T1 confirmed)."
+        },
+        {
+          "repo_id": "allenai/OLMoE-1B-7B-0924",
+          "finding": "16/16 healthy active asymmetric router matrices (clean control)."
+        },
+        {
+          "repo_id": "mindchain/qwen35-08b-mhc-track-b-model",
+          "pinned_sha": "60a01e8792cc",
+          "finding": "New T1 defect: bit-exact identical mhc projections.0/1 + zero router.weight."
+        },
+        {
+          "repo_id": "AuroraAI-Research/Aurora2-400M-A20M",
+          "pinned_sha": "f2e561d38b0c",
+          "finding": "New T1 defect: blocks.0.router_w [32,192] low-rank symmetry collapse (erank_ratio=0.1067, payload SHA-256 cddc1887decd)."
+        },
+        {
+          "repo_id": "OpenMOSE/RWKV-Gemma-5B-E2B-Preview-0.1",
+          "pinned_sha": "f9414d9732f8",
+          "finding": "New T2 defect: self_attn.tiny_g1 [512,128] low-rank collapse (erank_ratio=0.0494-0.0883)."
+        },
+        {
+          "repo_id": "qinfu19/DenseK3-4B",
+          "pinned_sha": "a3a9017fb06d",
+          "finding": "New T3 defect (3rd-lab K=1 AttnRes): attnres.sites.0.query [2560] bit-exact IEEE-754 0.0."
+        },
+        {
+          "repo_id": "d0rj/Kroha-base",
+          "pinned_sha": "b51eea188383",
+          "finding": "New T3 defect (4th-lab K=1 AttnRes): model.prelude.attn_res.query [512] bit-exact IEEE-754 0.0."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "silent_dead_capacity_during_training",
+          "mechanism": "Models train smoothly without NaNs or errors while permanently forfeiting allocated architectural branches, experts, or attention cancellation parameters."
+        }
+      ],
+      "alternative_explanations": [
+        "T4 unreferenced init parameters (659 repos) include intentionally exported attributes consumed by external wrappers or subclass overrides; passive checkpoint probing is mandatory before claiming unused capacity."
+      ],
+      "epistemic_boundaries": [
+        "Static scan is an upper-bound triage screen over 30,652 files; only the 5 repos verified via passive HTTP 206 `.safetensors` carry confirmed checkpoint-level unused capacity.",
+        "Targeted-cohort rates (16.13% locked/collapsed) are strictly conditional on static AST trap selection (T1-T4) and MUST NOT be extrapolated to the full Hub population; random-control baseline (0/17, upper 95% CI 18.43%) applies strictly to non-gated has_safetensors clean arch_bundles unflagged by T1-T3.",
+        "[v1.0.1 Erratum] Among Iter 10's n=31 non-anchor 'ok' targeted checkpoints, only 3/31 (9.68%: mindchain/qwen35-08b-mhc-track-b-model, qinfu19/DenseK3-4B, d0rj/Kroha-base) are true mathematically_locked_parameter verdicts; the other 2 (OpenMOSE/RWKV-Gemma-5B, Aurora2-400M) are symmetry_collapse verdicts (exact_zero_frac=0.0, identical_row_pair_frac=0.0, low-rank erank_ratio < 0.20 only). Iter 11's expanded 0/34 lock audit is retracted as vacuous (static_semantics=[] + 87.67% bias/SwiGLU slicing)."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_differential_attention",
+          "discriminating_criterion": "Deploy automated pre-training step-1 zero-gradient assertions across all trainable parameters to catch T1-T4 before compute expenditure."
+        }
+      ],
+      "verified_repo_examples": [
+        "AnveshAI/AnveshAI-CoderLM-0.1B",
+        "AxiomicLabs/GPT-S3-3M",
+        "agbalu/Masinissa-73M",
+        "appvoid/bet-10m",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "mindchain/qwen35-08b-mhc-track-b-model",
+        "AuroraAI-Research/Aurora2-400M-A20M",
+        "OpenMOSE/RWKV-Gemma-5B-E2B-Preview-0.1",
+        "qinfu19/DenseK3-4B",
+        "d0rj/Kroha-base"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_symmetry_generalization_4families",
+        "iter9_finding_hard_vs_soft_symmetry_boundary",
+        "iter10_finding_capacity_prevalence_and_functional_independence"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "classes": [
+          "T1_multi_stream_symmetry_lock (59 static findings / 48 repos)",
+          "T2_double_zero_bilinear_saddle (85 static findings / 59 repos)",
+          "T3_degenerate_k1_or_zero_router (70 static findings / 61 repos)",
+          "T4_unreferenced_init_parameter (816 static findings / 659 repos)"
+        ],
+        "negative_control": "Safe single-zero LoRA/residual init (128 static controls exempted via asym_init_attrs tracking)"
+      },
+      "useful_behavior": [
+        "Hard IEEE-754 Exact Traps (double-zero bilinear A=0,B=0; identical-expert zero-router MoE; K=1 softmax) produce exact 0.0 gradients so AdamW computes 0.0/(0+eps)=0.0 and NEVER escapes across 8/8 seeds.",
+        "Breaking hard traps yields unanimous 8/8-seed task-loss gains (Intervention B bilinear: -0.7018, p=0.00781; Intervention C MoE: -0.2093 to -0.2301, p=0.00781; Intervention D AnveshAI DiffAttn: -0.1063, p=0.0234, 7/8)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "silent_dead_capacity_during_training"
+      ],
+      "tested_conditions": [
+        "AnveshAI/AnveshAI-CoderLM-0.1B",
+        "AxiomicLabs/GPT-S3-3M",
+        "agbalu/Masinissa-73M"
+      ],
+      "limitations": [
+        "Static scan is an upper-bound triage screen over 30,652 files; only the 5 repos verified via passive HTTP 206 `.safetensors` carry confirmed checkpoint-level unused capacity.",
+        "Targeted-cohort rates (16.13% locked/collapsed) are strictly conditional on static AST trap selection (T1-T4) and MUST NOT be extrapolated to the full Hub population; random-control baseline (0/17, upper 95% CI 18.43%) applies strictly to non-gated has_safetensors clean arch_bundles unflagged by T1-T3.",
+        "[v1.0.1 Erratum] Among Iter 10's n=31 non-anchor 'ok' targeted checkpoints, only 3/31 (9.68%: mindchain/qwen35-08b-mhc-track-b-model, qinfu19/DenseK3-4B, d0rj/Kroha-base) are true mathematically_locked_parameter verdicts; the other 2 (OpenMOSE/RWKV-Gemma-5B, Aurora2-400M) are symmetry_collapse verdicts (exact_zero_frac=0.0, identical_row_pair_frac=0.0, low-rank erank_ratio < 0.20 only). Iter 11's expanded 0/34 lock audit is retracted as vacuous (static_semantics=[] + 87.67% bias/SwiGLU slicing)."
+      ],
+      "unresolved_alternatives": [
+        "T4 unreferenced init parameters (659 repos) include intentionally exported attributes consumed by external wrappers or subclass overrides; passive checkpoint probing is mandatory before claiming unused capacity."
+      ],
+      "discriminating_followups": [
+        "Deploy automated pre-training step-1 zero-gradient assertions across all trainable parameters to catch T1-T4 before compute expenditure."
+      ]
+    },
+    {
+      "mechanism_id": "mech_adaptive_depth_looped",
+      "name": "Adaptive-Depth, Weight-Tied Looped & Heterogeneous Compute-Allocation Transformers",
+      "family_axis": "compute_allocation_depth",
+      "computational_interface": {
+        "variants": [
+          "Weight-tied prelude-core-coda depth recurrence (Ouro-1.4B, OrbitLM-1.8B, wyat-2-1.4b)",
+          "Learned early-exit / halting gate with ponder cost (Ouro-1.4B)",
+          "Pass-conditioned residual mixing / loop-mHC (qwen3loop, Nanbeige4.2-3B)",
+          "Heterogeneous per-layer NAS no-op / variable GQA subblocks (gpt-oss-puzzle-88B)"
+        ]
+      },
+      "invariants": [
+        "Weight-tied looping decouples parameter memory from inference compute depth; halting gates require non-degenerate multi-pass supervision to prevent trivial pass-1 collapse.",
+        "In Theme 1 Subject U1, combining popularity-blind lexical search with multi-view Atlas surfaced 6/7 distinct adaptive-depth ideas and 33 verified cross-family/cross-modality relationships across text_lm, multimodal_vlm, robotics_rl, and science_bio_other."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "ByteDance/Ouro-1.4B",
+          "finding": "Passive HTTP 206 verified active early-exit gate parameters (1 active + 1 scalar, 0 dead)."
+        },
+        {
+          "repo_id": "Nanbeige/Nanbeige4.2-3B",
+          "finding": "Iter 7 passive safetensors audit caught dormant mHC code (0 mHC tensors in checkpoint despite modeling code references)."
+        },
+        {
+          "repo_id": "d0rj/Kroha-base",
+          "pinned_sha": "b51eea188383",
+          "finding": "Iter 10 passive audit verified K=1 dead prelude AttnRes query (exact 0.0) alongside 13 active looped/depth routing parameters.",
+          "artifact": "corpus/layer3/iter10_capacity_audit/capacity_audit_results.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "dormant_code_without_checkpoint_weights",
+          "mechanism": "Repositories may include loop/mHC code paths toggled off in config.json (e.g., Nanbeige4.2-3B), requiring passive safetensors verification."
+        }
+      ],
+      "alternative_explanations": [
+        "High-similarity Atlas matches around Ouro-1.4B include fine-tunes and MLX/quantized forks; implementation-level deduplication and author caps are required to measure true idea breadth."
+      ],
+      "epistemic_boundaries": [
+        "Mapped statically across corpus discovery study U1 + passive checkpoint probes on Ouro-1.4B, SenseNova-Loop-9B, ARLoop-1.2B; no end-to-end looped-vs-unlooped training benchmark run in Iter 9."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_speculative_rejection_memory",
+          "discriminating_criterion": "Test whether early-exit hidden states from pass 1 of a looped transformer serve as zero-extra-parameter speculative drafters verified by pass K."
+        }
+      ],
+      "verified_repo_examples": [
+        "ByteDance/Ouro-1.4B",
+        "nvidia/gpt-oss-puzzle-88B",
+        "ai-forever/OrbitLM-1.8B-Thinking",
+        "Lordnyx/qwen3loop-0.6b-sft-deep-supervision-v1",
+        "wyat-io/wyat-2-1.4b",
+        "d0rj/Kroha-base"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_discovery_generalization_4factor",
+        "iter10_finding_capacity_prevalence_and_functional_independence"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "variants": [
+          "Weight-tied prelude-core-coda depth recurrence (Ouro-1.4B, OrbitLM-1.8B, wyat-2-1.4b)",
+          "Learned early-exit / halting gate with ponder cost (Ouro-1.4B)",
+          "Pass-conditioned residual mixing / loop-mHC (qwen3loop, Nanbeige4.2-3B)",
+          "Heterogeneous per-layer NAS no-op / variable GQA subblocks (gpt-oss-puzzle-88B)"
+        ]
+      },
+      "useful_behavior": [
+        "Weight-tied looping decouples parameter memory from inference compute depth; halting gates require non-degenerate multi-pass supervision to prevent trivial pass-1 collapse.",
+        "In Theme 1 Subject U1, combining popularity-blind lexical search with multi-view Atlas surfaced 6/7 distinct adaptive-depth ideas and 33 verified cross-family/cross-modality relationships across text_lm, multimodal_vlm, robotics_rl, and science_bio_other."
+      ],
+      "resource_optimization_tradeoffs": [
+        "dormant_code_without_checkpoint_weights"
+      ],
+      "tested_conditions": [
+        "ByteDance/Ouro-1.4B",
+        "nvidia/gpt-oss-puzzle-88B",
+        "ai-forever/OrbitLM-1.8B-Thinking"
+      ],
+      "limitations": [
+        "Mapped statically across corpus discovery study U1 + passive checkpoint probes on Ouro-1.4B, SenseNova-Loop-9B, ARLoop-1.2B; no end-to-end looped-vs-unlooped training benchmark run in Iter 9."
+      ],
+      "unresolved_alternatives": [
+        "High-similarity Atlas matches around Ouro-1.4B include fine-tunes and MLX/quantized forks; implementation-level deduplication and author caps are required to measure true idea breadth."
+      ],
+      "discriminating_followups": [
+        "Test whether early-exit hidden states from pass 1 of a looped transformer serve as zero-extra-parameter speculative drafters verified by pass K."
+      ]
+    },
+    {
+      "mechanism_id": "mech_sub4bit_ternary_complex_linear",
+      "name": "Sub-4-Bit Ternary STE, Bit-Packed, Complex-Phase & Rotation-Based Custom Linear Operators",
+      "family_axis": "linear_operator_quantization",
+      "computational_interface": {
+        "ternary_ste": "W_q = round(clamp(W / mean(|W|), -1, 1)); straight-through estimator via W + (W_q - W).detach()",
+        "complex_phase": "ComplexLinear over {+1, -1, +i, -i} phase quantization with ComplexDynamicCache (Fairy-plus-minus-i-700M)",
+        "variants": [
+          "BitLinear / WeightQuant autograd_op",
+          "PackedTernary int2 unpack kernels",
+          "Fast Walsh-Hadamard rotation",
+          "MatMul-free HGRNBit",
+          "Native NVFP4/MXFP4 microscaling"
+        ]
+      },
+      "invariants": [
+        "Ternary BitLinear {-1,0,+1} and complex phase-quantized Fairy {+-1,+-i} share low-bit quantization vocabulary yet differ structurally in real vs complex KV/linear arithmetic (separated cleanly 100% by mechanism_contrastive).",
+        "BitNet WeightQuant / ActQuant often lives inside `autograd.Function` (`scope_role == autograd_op`), which requires explicit inclusion in multiscale component partitioning."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "hongyuw/bitnet-2B",
+          "finding": "Reference-relative mechanism_contrastive links BitNet across 4 backbones and 3 modalities (OLMo-Bitnet-1B mech=0.944/abs=0.181, LlavaOLMoBitnet1B VLM mech=0.927/abs=0.304, DNAFlash genomics mech=0.832/abs=0.209) with 0 Fairy collisions."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "autograd_op_blindness_and_helper_import_split",
+          "mechanism": "1bitLLM/bitnet_b1_58-large imports BitLinear from an external helper file, and autograd.Function operators were invisible prior to Iter 9's autograd_op partitioning fix."
+        }
+      ],
+      "alternative_explanations": [
+        "Some low-bit repos store FP16/BF16 shadow weights rather than bit-packed int2 tensors; safetensors dtype inspection is needed to confirm deployed packing."
+      ],
+      "epistemic_boundaries": [
+        "Verified statically across discovery study U2 (7/7 ideas covered) and blind retrieval cohort held_out_eval_iter9; no sub-4-bit training run conducted."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_recurrent_delta_kda_memory",
+          "discriminating_criterion": "Measure whether ternary/MatMul-free linear projections (HGRNBit) preserve KDA's per-channel decay advantage under correlated overwrites."
+        }
+      ],
+      "verified_repo_examples": [
+        "1bitLLM/bitnet_b1_58-3B",
+        "hongyuw/bitnet-2B",
+        "PKU-DS-LAB/Fairy-plus-minus-i-700M",
+        "BananaMind/TernaryBananaMind-10M"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_discovery_generalization_4factor",
+        "iter9_finding_anti_dilution_blind_eval"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "ternary_ste": "W_q = round(clamp(W / mean(|W|), -1, 1)); straight-through estimator via W + (W_q - W).detach()",
+        "complex_phase": "ComplexLinear over {+1, -1, +i, -i} phase quantization with ComplexDynamicCache (Fairy-plus-minus-i-700M)",
+        "variants": [
+          "BitLinear / WeightQuant autograd_op",
+          "PackedTernary int2 unpack kernels",
+          "Fast Walsh-Hadamard rotation",
+          "MatMul-free HGRNBit",
+          "Native NVFP4/MXFP4 microscaling"
+        ]
+      },
+      "useful_behavior": [
+        "Ternary BitLinear {-1,0,+1} and complex phase-quantized Fairy {+-1,+-i} share low-bit quantization vocabulary yet differ structurally in real vs complex KV/linear arithmetic (separated cleanly 100% by mechanism_contrastive).",
+        "BitNet WeightQuant / ActQuant often lives inside `autograd.Function` (`scope_role == autograd_op`), which requires explicit inclusion in multiscale component partitioning."
+      ],
+      "resource_optimization_tradeoffs": [
+        "autograd_op_blindness_and_helper_import_split"
+      ],
+      "tested_conditions": [
+        "1bitLLM/bitnet_b1_58-3B",
+        "hongyuw/bitnet-2B",
+        "PKU-DS-LAB/Fairy-plus-minus-i-700M"
+      ],
+      "limitations": [
+        "Verified statically across discovery study U2 (7/7 ideas covered) and blind retrieval cohort held_out_eval_iter9; no sub-4-bit training run conducted."
+      ],
+      "unresolved_alternatives": [
+        "Some low-bit repos store FP16/BF16 shadow weights rather than bit-packed int2 tensors; safetensors dtype inspection is needed to confirm deployed packing."
+      ],
+      "discriminating_followups": [
+        "Measure whether ternary/MatMul-free linear projections (HGRNBit) preserve KDA's per-channel decay advantage under correlated overwrites."
+      ]
+    },
+    {
+      "mechanism_id": "mech_kv_compression_sparse_attn",
+      "name": "Structural KV-Cache Compression, Cross-Layer Sharing & Sparse-Indexing Attention",
+      "family_axis": "attention_kv_efficiency",
+      "computational_interface": {
+        "variants": [
+          "MLA low-rank latent KV projection + decoupled RoPE (kv_a_proj_with_mqa / kv_b_proj)",
+          "YOCO / SambaY cross-layer KV sharing (Phi-4-mini-flash-reasoning)",
+          "InfLLM-v2 / NSA compressed-key block-sparse selection (MiniCPM-SALA, MiniCPM4.1-8B)",
+          "DSA learned top-k lightning indexer scoring compressed KV pages (DeepSeek-V4.1, GLM-5)",
+          "Hybrid linear/SSM + SWA/full attention (Apriel-H1, HypeNet-5B)"
+        ]
+      },
+      "invariants": [
+        "TransMLA verified exact 3.56x KV cache compression via safetensors tensor-shape topology (Iter 7).",
+        "Among 2024+ arXiv papers on KV compression / sparse attention (171 papers), Hub card links cover only 23.4% while GitHub repos cover 36.3% (any open artifact 50.9%, 2.17x multiplier vs Hub card links alone).",
+        "Iter 10 dark-matter audit over all 27,852 clean custom-code bundles confirms 20,133/27,852 (72.29%) lack any bundle-union arXiv ID (72.59% carry weights, 21.69% custom kernels, 31.24% GitHub refs); seeded n=30 high-novelty source audit estimates 46.7% substantive innovation/specialization (16.7% genuine novel no-paper + 20.0% domain-specialized + 10.0% unlinked academic) vs 53.3% thin forks/sandboxes."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "microsoft/Phi-4-mini-flash-reasoning",
+          "finding": "Combines SambaY cross-layer KV sharing + Differential Attention + hybrid Mamba/attention layers in one verified architecture."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "kv_compression_paper_to_hub_visibility_gap",
+          "mechanism": "Highest paper-to-code Hub visibility lag among all 6 studied mechanism domains (23.4% Hub card link vs 50.9% multi-artifact availability)."
+        }
+      ],
+      "alternative_explanations": [
+        "Pure static AST matching cannot measure long-context needle retrieval degradation of block-sparse vs dense KV caches; behavioral evals at 32K-128K context are required."
+      ],
+      "epistemic_boundaries": [
+        "Mapped statically across discovery study U3 (7/7 ideas covered), blind Iter 9 retrieval pairs, and 2024+ multi-artifact paper linkage."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_recurrent_delta_kda_memory",
+          "discriminating_criterion": "Compare KDA+SWA/NSA sparse-attention hybrids against KDA+dense-attention hybrids on long-context recall vs KV footprint."
+        }
+      ],
+      "verified_repo_examples": [
+        "microsoft/Phi-4-mini-flash-reasoning",
+        "openbmb/MiniCPM-SALA",
+        "openbmb/MiniCPM4.1-8B",
+        "ServiceNow-AI/Apriel-H1-15b-Thinker-SFT",
+        "chen-yingfa/HypeNet-5B"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_discovery_generalization_4factor",
+        "iter9_finding_within_modality_tail_disclosure_and_linkage",
+        "iter10_finding_ecosystem_longitudinal_survival_and_dark_matter"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "variants": [
+          "MLA low-rank latent KV projection + decoupled RoPE (kv_a_proj_with_mqa / kv_b_proj)",
+          "YOCO / SambaY cross-layer KV sharing (Phi-4-mini-flash-reasoning)",
+          "InfLLM-v2 / NSA compressed-key block-sparse selection (MiniCPM-SALA, MiniCPM4.1-8B)",
+          "DSA learned top-k lightning indexer scoring compressed KV pages (DeepSeek-V4.1, GLM-5)",
+          "Hybrid linear/SSM + SWA/full attention (Apriel-H1, HypeNet-5B)"
+        ]
+      },
+      "useful_behavior": [
+        "TransMLA verified exact 3.56x KV cache compression via safetensors tensor-shape topology (Iter 7).",
+        "Among 2024+ arXiv papers on KV compression / sparse attention (171 papers), Hub card links cover only 23.4% while GitHub repos cover 36.3% (any open artifact 50.9%, 2.17x multiplier vs Hub card links alone)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "kv_compression_paper_to_hub_visibility_gap"
+      ],
+      "tested_conditions": [
+        "microsoft/Phi-4-mini-flash-reasoning",
+        "openbmb/MiniCPM-SALA",
+        "openbmb/MiniCPM4.1-8B"
+      ],
+      "limitations": [
+        "Mapped statically across discovery study U3 (7/7 ideas covered), blind Iter 9 retrieval pairs, and 2024+ multi-artifact paper linkage."
+      ],
+      "unresolved_alternatives": [
+        "Pure static AST matching cannot measure long-context needle retrieval degradation of block-sparse vs dense KV caches; behavioral evals at 32K-128K context are required."
+      ],
+      "discriminating_followups": [
+        "Compare KDA+SWA/NSA sparse-attention hybrids against KDA+dense-attention hybrids on long-context recall vs KV footprint."
+      ]
+    },
+    {
+      "mechanism_id": "mech_ref_relative_contrastive_ast",
+      "name": "Reference-Relative Component Delta & Asymmetric Small-Motif Containment Retrieval",
+      "family_axis": "discovery_representation",
+      "computational_interface": {
+        "index": "ref_relative_index.npz over 140,571 multiscale occurrence graphs vs 6,556 stock components from 1,296 historical transformers files",
+        "dual_output": "Every mechanism_contrastive hit emits BOTH absolute_similarity AND mechanism_specific_similarity + ref_delta_similarity + containment_similarity + backbone_regime + shared_ref_delta_tokens"
+      },
+      "invariants": [
+        "Explicitly preserves absolute whole-file similarity alongside reference-relative mechanism similarity so same-backbone forks vs cross-backbone mechanism transfers are never conflated.",
+        "Clean non-stock, non-container, scope-aware 5-axis diagnosis separates true static AST representation gaps from ranking/hubness misses: 4/14 representation + 10/14 ranking (0 acquisition/extraction/anchor, 0 should_separate collisions) on blind held_out_eval_iter9, and 2 acquisition + 3 extraction + 1 anchor + 12 representation + 15 ranking on dev Iter 7+8.",
+        "Solo mechanism_contrastive achieves 0.3333 directed recall (0.4167 symmetric, 1.000 separation) and solo multiscale_motif achieves 0.4583 directed (0.5833 symmetric, MRR 0.1956, 1.000 separation) on blind held_out_eval_iter9; restoring multiscale_component_motif to slot #1 in _DIVERSITY_STRATUM_ORDER (from dev regressions) eliminates B=10 MRR dilution (0.057 -> 0.092, matching 7v) while lifting dev Iter 7 MRR (0.027 -> 0.033) and dev Iter 8 B=25 recall (0.300 -> 0.350).",
+        "Iter 10 retired held_out_eval_iter9 -> dev_regression_iter9 and evaluated strictly blind on zero-overlap held_out_eval_iter10 (16 pairs): solo multiscale_motif leads (B=25 dir recall 0.3750, sym 0.4167, MRR 0.2046, sep 1.000) ahead of union_diversity_interleaved (dir 0.1500, sym 0.2000, MRR 0.1167, sep 1.000) and solo mechanism_contrastive (dir 0.0417, sym 0.0833).",
+        "Iter 10 5-stage retrieval diagnosis (candidate_generation, representation, hubness, ranking, display_budget) decomposes B=25 misses on blind held_out_eval_iter10 (17 misses: 0 cand-gen, 5 representation, 4 hubness, 6 ranking, 2 display_budget; 0 collisions) and dev Iter 7-9 (45 misses: 6 cand-gen, 7 representation, 9 hubness, 12 ranking, 11 display_budget)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/multiscale/ref_relative_index.npz",
+          "finding": "Partitioned 140,571 components into 115,333 novel_component, 11,628 modified_reference_component, and 13,610 stock_reference_match (98,236 with rare containment signatures) in 12.8s."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "fixed_budget_display_slot_dilution",
+          "mechanism": "Placing a weaker view ahead of multiscale_component_motif in round-robin diversity_interleaved halves rank-1 MRR; even with optimal dev-derived ordering, equal round-robin across 7 strata at B=25 (0.300-0.350) still trails question-directed solo multiscale_motif (0.458)."
+        },
+        {
+          "mode": "cross_impl_representation_and_hubness_misses",
+          "mechanism": "4/14 blind misses are genuine static AST representation divergence (FlashAttn2 vs SDPA DiffAttn mech=0.211; robotics vs text GDN mech=0.389), while 10/14 are ranking/hubness misses pushed past top-25 by dense clone neighborhoods."
+        },
+        {
+          "mode": "csls_hubness_normalization_mixed_regression",
+          "mechanism": "Experimental CSLS (k=10) lifted blind10 union B=25 by +1 hit (0.150->0.200) yet REGRESSED solo multiscale_motif B=25 by -2 hits (0.375->0.292, 1 win vs 3 regressions), regressed dev Iter 8 union (0.350->0.300), and dropped dev Iter 9 mechanism_contrastive separation (1.000->0.750); exact_cosine therefore remains default."
+        }
+      ],
+      "alternative_explanations": [
+        "Question-directed view selection (invoking mechanism_contrastive + multiscale_motif directly for mechanism queries) avoids equal-slot dilution without modifying underlying representations."
+      ],
+      "epistemic_boundaries": [
+        "Evaluated once strictly blind on 16 zero-overlap held_out_eval_iter9 pairs after code freeze; no post-hoc tuning performed.",
+        "Compositional HDC (corpus/layer3/hdc_pilot/) remains an experimental sidecar benchmark and is NOT elevated to a primary retrieval substrate."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_hard_vs_soft_capacity_traps",
+          "discriminating_criterion": "Combine mechanism_contrastive retrieval with static AST trap screening to retrieve all cross-backbone relatives of a newly discovered capacity trap (e.g., all DifferentialGQA clones sharing AnveshAI's init)."
+        },
+        {
+          "target_mechanism_id": "mech_adaptive_discovery_csls",
+          "discriminating_criterion": "Compare popularity-blind lexical + 8-view Atlas multi-method retrieval against single-method baselines on unfamiliar domains under strict AST-derived starter-seed priors."
+        }
+      ],
+      "verified_repo_examples": [
+        "hongyuw/bitnet-2B",
+        "BananaMind/TernaryBananaMind-10M",
+        "1bitLLM/bitnet_b1_58-3B",
+        "inclusionAI/LLaDA2.2-flash"
+      ],
+      "linked_observation_ids": [
+        "iter9_finding_anti_dilution_blind_eval",
+        "iter10_finding_adaptive_discovery_csls_and_5stage_diag"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9"
+      ],
+      "verification_status": "supported",
+      "interface_and_assumptions": {
+        "index": "ref_relative_index.npz over 140,571 multiscale occurrence graphs vs 6,556 stock components from 1,296 historical transformers files",
+        "dual_output": "Every mechanism_contrastive hit emits BOTH absolute_similarity AND mechanism_specific_similarity + ref_delta_similarity + containment_similarity + backbone_regime + shared_ref_delta_tokens"
+      },
+      "useful_behavior": [
+        "Explicitly preserves absolute whole-file similarity alongside reference-relative mechanism similarity so same-backbone forks vs cross-backbone mechanism transfers are never conflated.",
+        "Clean non-stock, non-container, scope-aware 5-axis diagnosis separates true static AST representation gaps from ranking/hubness misses: 4/14 representation + 10/14 ranking (0 acquisition/extraction/anchor, 0 should_separate collisions) on blind held_out_eval_iter9, and 2 acquisition + 3 extraction + 1 anchor + 12 representation + 15 ranking on dev Iter 7+8."
+      ],
+      "resource_optimization_tradeoffs": [
+        "fixed_budget_display_slot_dilution",
+        "cross_impl_representation_and_hubness_misses"
+      ],
+      "tested_conditions": [
+        "hongyuw/bitnet-2B",
+        "BananaMind/TernaryBananaMind-10M",
+        "1bitLLM/bitnet_b1_58-3B"
+      ],
+      "limitations": [
+        "Evaluated once strictly blind on 16 zero-overlap held_out_eval_iter9 pairs after code freeze; no post-hoc tuning performed.",
+        "Compositional HDC (corpus/layer3/hdc_pilot/) remains an experimental sidecar benchmark and is NOT elevated to a primary retrieval substrate."
+      ],
+      "unresolved_alternatives": [
+        "Question-directed view selection (invoking mechanism_contrastive + multiscale_motif directly for mechanism queries) avoids equal-slot dilution without modifying underlying representations."
+      ],
+      "discriminating_followups": [
+        "Combine mechanism_contrastive retrieval with static AST trap screening to retrieve all cross-backbone relatives of a newly discovered capacity trap (e.g., all DifferentialGQA clones sharing AnveshAI's init).",
+        "Compare popularity-blind lexical + 8-view Atlas multi-method retrieval against single-method baselines on unfamiliar domains under strict AST-derived starter-seed priors."
+      ]
+    },
+    {
+      "mechanism_id": "mech_grouped_decay_dof_memory",
+      "name": "Low-DoF Per-Head Grouped Decay in Contractive Delta-Rule Recurrence (G=2/G=4 vs Scalar GDN & Full KDA)",
+      "family_axis": "sequence_mixer_recurrent_memory",
+      "computational_interface": {
+        "state": "S_t in R^{H x d_k x d_v}, contractive post-decay WY chunkwise update S_t = (I - beta_t k_t k_t^T) diag(g_t) S_{t-1} + beta_t k_t v_t^T with causal depthwise short_conv (k=3)",
+        "decay_dof_ladder": [
+          "scalar_gdn (G=1 decay DoF/head, d_ff=192)",
+          "grouped_gdn_g2 (G=2 decay DoF/head, d_ff=190)",
+          "grouped_gdn_g4 (G=4 decay DoF/head, d_ff=186)",
+          "lowrank_kda_r4 (rank-4 factorized gate, d_ff=190)",
+          "full_channel_kda (d_h=24 decay DoF/head, d_ff=146)",
+          "gla_grouped_g4 (additive grouped G=4 without Householder subtraction, d_ff=186)"
+        ],
+        "parameter_parity": "<=0.114% max relative param diff across all 7 variants (315,680-316,040 R10-A; 330,080-330,440 R10-B)"
+      },
+      "invariants": [
+        "Under strict <=0.114% parameter parity and contractive post-decay Delta updates (8 seeds, pure NoPE), full 24-DoF full_channel_kda NEVER statistically outperforms low-DoF grouped decay (G=2 or G=4) on any of 4 tested benchmarks.",
+        "grouped_gdn_g2 achieves the best overall NL mean val_bpb (2.3549 across arXiv T=256/T=512 + docs+code T=256) and highest R10-A OOD96 HM (0.7451), significantly beating full_channel_kda on R10-A ID16 (+0.2341, p=0.0469, 6/8), OOD48 (+0.2442, p=0.0391, 7/8), and arXiv T=512 (-0.01963 BPB, p=0.01562, 7/8).",
+        "On heterogeneous HF docs+code T=256, grouped_gdn_g4 (2.56179) significantly beats scalar_gdn (2.57557, -0.01378 BPB, p=0.04688, 7/8) while avoiding full_channel_kda's FFN-width compression penalty.",
+        "Iter 11 2x6 factorial (Stage 4.1) + R10-A max1440 (Stage 4.2) + 15/15 promoted d_h=32 scaling sweep (Stage 4.3, 8 pooled screening+extension seeds): removing the FFN parameter tax under fixed_ffn_capacity (d_ff=192) resolves full_channel_kda's R10-A bimodal collapse (0/8 collapses, 0.9404 id16 / 0.9378 ood48) and achieves a non-significant statistical tie on Docs+Code T=256 (2.56133 vs grouped_gdn_g4 2.56177, exact paired sign-flip p=0.953125; v1.0.1 Erratum). Holding d_h=32 across width, full_channel_kda flips to #1 at d=384/H=12 across all 3 contexts T in {512,1024,2048} (1.85883, 1.84506, 1.88374 BPB)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/iter10_recurrent_dof/recurrent_dof_results.json",
+          "finding": "8-seed parameter-matched sweep across arXiv (train/val SHA d127ecd9cc4d / 198bb390bd39) and HF docs+code (a59ceb8e0061 / 09f9d56c19ac); zero train/val ID or content SHA-256 overlap."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "lowrank_kda_r4_factorization_underperformance",
+          "mechanism": "Rank-4 bilinear gate factorization trails scalar_gdn on arXiv T=256 (+0.0256 BPB, p=0.00781, 0/8) and T=512 (+0.0284 BPB, p=0.01562, 1/8) without matching grouped G=2/G=4 stability."
+        },
+        {
+          "mode": "randomized_interference_high_seed_variance",
+          "mechanism": "Under fully randomized write/query positions & interference schedules (R10-A, 480 steps), every variant exhibited 2/8 to 7/8 seeds with ID16 HM < 0.70, showing synthetic task hardness beyond fixed-schedule benchmarks."
+        }
+      ],
+      "alternative_explanations": [
+        "Parameter parity trades FFN hidden width (d_ff 192 -> 146) to equalize total parameters; at larger d_model (>=1024) where gate projections occupy a smaller fraction of block parameters, the FFN-width penalty on full-channel KDA shrinks proportionally."
+      ],
+      "epistemic_boundaries": [
+        "Proxy-scale 4-layer d=96 (~316K-330K params, byte-level vocab=128, 1.31M-1.47M tokens/seed, T<=512) using a shared chunkwise MPS GEMM kernel; analytical O(G) gate savings are computed rather than custom-kernel-benchmarked."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_kv_compression_sparse_attn",
+          "discriminating_criterion": "Test whether RoPE-equipped 3:1 grouped_gdn_g2 + sparse/full attention crosses over pure grouped_gdn_g2 at T>=2048 (pure NoPE 3:1 hybrid lost at T=256 and T=512)."
+        }
+      ],
+      "verified_repo_examples": [
+        "ReckonerLabs/Pascaline-3M",
+        "moonshotai/Kimi-K3",
+        "arcee-ai/AFM-4.5B-Base-KDA-NoPE"
+      ],
+      "linked_observation_ids": [
+        "iter10_finding_recurrent_dof_strict_param_parity",
+        "iter11_finding_recurrent_memory_dh32_crossover"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9",
+        "iter10",
+        "iter11"
+      ],
+      "verification_status": "replicated",
+      "interface_and_assumptions": {
+        "tensor_contract": "Contractive WY Delta-rule with scalar / grouped (G=2,G=4) / full-channel decay + short_conv k=3, <=0.114% param parity."
+      },
+      "useful_behavior": [
+        "Scale-dependent width crossover (d_h=32): grouped G=2/G=4 wins at narrow proxy width (d=96) under fixed total params, whereas full 32-DoF KDA wins across T=512..2048 at d=384/H=12 where FFN width tax shrinks.",
+        "Contractive WY Delta updates reject synthetic interference (0.9404 id16, 0/8 collapses) once FFN width is held fixed."
+      ],
+      "resource_optimization_tradeoffs": [
+        "At d=96/d_h=24, parameter parity compresses full_channel_kda d_ff 192->146."
+      ],
+      "tested_conditions": [
+        "Stage 4.1 2x6 factorial (fixed_total_params vs fixed_ffn_capacity, upfront 8 seeds); Stage 4.2 R10-A 1,440 steps (upfront 8 seeds); Stage 4.3 d=128/H=4, d=192/H=4|8, d=256/H=8, d=384/H=12 at T in {512,1024,2048} (15/15 cells promoted from [101..404] screening into [101..808] pooled runs without sequential adjustment; fresh-4 [505..808] reported separately)."
+      ],
+      "limitations": [
+        "Narrow d=96 fixed_total_params comparisons still tax full_channel_kda d_ff; Stage 4.3 pooled-8 p-values reuse screening seeds [101..404] (unadjusted for outcome-dependent promotion; on fresh seeds [505..808] at d=384/H=12, kda wins 4/4 at T=512 [-0.01908 vs scalar, -0.01513 vs g2] & T=1024 [-0.01072 / -0.01266] and 3/4 at T=2048 [-0.00709 / -0.00844], p_fresh4 >= 0.125); RoPE 3:1 hybrid remains untested beyond T=2048.",
+        "[v1.0.1 Erratum] Stage 4.1 fixed_ffn_capacity Docs+Code T=256 (full_channel_kda 2.56133 vs grouped_gdn_g4 2.56177) is a statistical tie (exact paired sign-flip p=0.953125), not a significant #1 win."
+      ],
+      "unresolved_alternatives": [
+        "Held-fixed d_ff vs fixed-total-params 2x6 factorial across d>=256 & RoPE vs NoPE 3:1 hybrids."
+      ],
+      "discriminating_followups": [
+        "Run 2x6 fixed_total_params vs fixed_ffn_capacity and d_h=32 width scaling."
+      ]
+    },
+    {
+      "mechanism_id": "mech_subword_kv_speculative_shortlist",
+      "name": "Exact Vocabulary-Shortlist (16K) KV-Cached Subword Speculative Decoding & Prefix-Clean Verification",
+      "family_axis": "decoding_future_token_prediction",
+      "computational_interface": {
+        "shortlist_head": "Project draft hidden state onto top V_short=16,384 train-frequency subword tokens; out-of-shortlist tokens have q(x)=0 so exact Leviathan residual max(0, p-q) preserves 100% of out-of-shortlist target probability mass",
+        "kv_invariant": "Target DynamicCache MUST be cropped via exact `cache.crop(-(K - a))` after every rejection; uncropped stale suffix KV corrupts logits",
+        "drafters_tested": [
+          "recurrent_mlp_draft (attention-free, 0 draft KV)",
+          "seq_transformer_draft (causal draft attention + KV)",
+          "parallel_medusa_draft (parallel independent heads)",
+          "stage2_target_hidden_recycling (prefix-clean rejected hidden summary fed back to draft h_0)"
+        ]
+      },
+      "invariants": [
+        "Offline Monte Carlo proof (V=32, V_short=12, N=25,000) confirms exact shortlist Leviathan preservation (out-of-shortlist target 0.21285 vs empirical 0.21592, TV=0.01032, chi2=30.276, p=0.50318).",
+        "On two real 1.7B subword LLMs (SmolLM2-1.7B V=49,152 & Qwen3-1.7B V=151,936, eval_content_sha256=6dd63d5abf7d), exactness holds 100.0% in fp32 vs AR_1tok (6/6 arms, 640/640 tok) and 100.0% in bf16 fixed-width (16/16 arms, 3,072/3,072 tok).",
+        "Exact 16,384 shortlist slashes Qwen3-1.7B draft lm_head latency 3.27x (3.95->1.21 ms/round at K=5), raising K=5 recurrent_mlp_draft +24.67 tok/s (48/48 prompts, p=0.00025) with null tau change (-0.0078, p=0.185); K=3 shortlist recurrent_mlp_draft achieves 1.1025x total (134.5 tok/s) greedy on SmolLM2 and 1.0861x greedy (100.0 tok/s) / 1.0397x exact T=0.8 (95.0 tok/s) on Qwen3.",
+        "Iter 11 Stages 5.1-5.3 + sealed OOD prose: SmolLM2-1.7B clears the 2.5M->10M gate (Qwen3-1.7B halts at 2.5M with +0.0984 greedy / +0.0541 T=0.8 tau delta); fused vectorized shortlist cuts sampling overhead 3.108->2.022 ms/round raising SmolLM2 K=3 T=0.8 speedup from 1.026x (125.16 tok/s) to 1.121x (136.74 tok/s). On untouched OOD prose, flat K=3 tau drops sharply to 0.3481 (0.847x fused)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "finding": "Shortlist train/val token coverage 99.04%/97.82%; K=3 shortlist recurrent_mlp_draft hits 1.1025x total (1.1061x decode); prefix-violation audit shows 65% greedy divergence (KL=2.226) when target KV is left uncropped.",
+          "artifact": "corpus/layer3/iter10_speculative_kv/speculative_kv_results.json"
+        },
+        {
+          "repo_id": "Qwen/Qwen3-1.7B",
+          "finding": "K=3 shortlist recurrent_mlp_draft is the ONLY tested arm exceeding 1.0x achieved MPS wall-clock under BOTH greedy (1.0861x) and exact T=0.8 Leviathan (1.0397x) on 152K vocab.",
+          "artifact": "corpus/layer3/iter10_speculative_kv/speculative_kv_results.json"
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "bf16_qlen_kernel_non_associativity",
+          "mechanism": "On Apple MPS in bf16 (7-bit mantissa), Metal dispatches different kernels for q_len=1 (AR) vs q_len=K+1 (verify), creating 0.21-0.47 max logit drift that flips 1-ULP near-ties on 30/48 SmolLM2 prompts despite 100% algorithmic exactness in fp32 and fixed-width bf16."
+        },
+        {
+          "mode": "stage2_prefix_clean_recycling_overhead_and_null_tau",
+          "mechanism": "Same-weight runtime ablations (recycle_on=True vs False) prove prefix-clean target-hidden recycling provides zero tau gain (SmolLM2 -0.0316 p=0.019; Qwen3 -0.0238 p=0.087) while costing -3.1 to -19.9 tok/s (p<=0.0005)."
+        }
+      ],
+      "alternative_explanations": [
+        "Shortlist frequency coverage can degrade on out-of-domain scripts/languages not represented in the training split; dynamic per-domain or token-tree verification could increase tau on larger 7B-70B models."
+      ],
+      "epistemic_boundaries": [
+        "Measured strictly at batch_size=1 in bfloat16 on Apple M5 Ultra MPS on SmolLM2-1.7B-Instruct and Qwen3-1.7B (trust_remote_code=False, local_files_only=True); CUDA/vLLM/TensorRT kernel ratios and 7B+ target-to-draft ratios will differ."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_adaptive_depth_looped",
+          "discriminating_criterion": "Compare exact 16K-shortlist recurrent_mlp_draft against early-exit pass-1 drafting on a 1.5B-7B weight-tied looped model at matched memory footprint and exact Leviathan verification."
+        }
+      ],
+      "verified_repo_examples": [
+        "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+        "Qwen/Qwen3-1.7B"
+      ],
+      "linked_observation_ids": [
+        "iter10_finding_speculative_kv_subword_1p7b_shortlist_and_recycle_null",
+        "iter11_finding_speculative_scaling_tree_and_ood"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter9",
+        "iter10",
+        "iter11"
+      ],
+      "verification_status": "replicated",
+      "interface_and_assumptions": {
+        "tensor_contract": "DynamicCache 16,384 exact shortlist + residual bonus correction with K=3 recurrent_mlp_draft."
+      },
+      "useful_behavior": [
+        "Fused vectorized exact shortlist eliminates per-step host syncs to yield 1.121x (K=3) and 1.098x (K=5) MPS wall-clock speedup on in-domain distributions."
+      ],
+      "resource_optimization_tradeoffs": [
+        "In-domain tau (~0.81-1.10) does not generalize to OOD wikitext/fineweb prose (tau drops to 0.348 flat / 0.446 tree, <1.0x vs AR)."
+      ],
+      "tested_conditions": [
+        "SmolLM2-1.7B-Instruct (2.5M->10M) & Qwen3-1.7B (2.5M gate), fused shortlist, sealed 48 OOD prompts, fp64/fp32/bf16 3-way check."
+      ],
+      "limitations": [
+        "In-domain draft acceptance does not transfer to sealed OOD prose; bf16 vs fp32 logit discrepancies across kernels stem from 7-bit mantissa truncation, accumulation rounding, and kernel non-associativity rather than exponent underflow (FP16-style loss scaling alone does not resolve BF16 precision/rounding issues)."
+      ],
+      "unresolved_alternatives": [
+        "Fused vectorized shortlist verification + multi-branch tree verification on 10M-token drafter."
+      ],
+      "discriminating_followups": [
+        "Verify single-pass 4D causal tree verification with direct post-compaction (K, V) cache equivalence."
+      ]
+    },
+    {
+      "mechanism_id": "mech_multistream_depth_transport_mcum",
+      "name": "Deep Multi-Stream Residual Transport, Exact Cumulative Mixing M_cum & Pi_par/Pi_perp Jacobian Conditioning",
+      "family_axis": "residual_topology_multistream",
+      "computational_interface": {
+        "cumulative_mixing": "Exact float64 depth product M_cum = prod_{l=0}^{L-1} H_res^{(l)} measuring sigma_2(M_cum), spectral gap, and Frobenius distance to uniform barycenter J_n / n",
+        "jacobian_decomposition": "Exact float32 torch.func.jacrev input-to-output Jacobian projected onto consensus subspace Pi_par and orthogonal stream-difference subspace Pi_perp",
+        "controlled_protocol": "Fixed d_model=64, H=4, n=4, T=96, 360 steps, 8 seeds across L in {6,12,24,36}, zero-param RMS-normed routers, gain-1 consensus attention, <=0.06% param parity + std_res_matched_flops (+0.02% FLOPs)"
+      },
+      "invariants": [
+        "Across L in {6,12,24,36}, single-sided row_softmax_T0 wins #1 at every depth (3.4326->3.2646->3.1052->3.0114 BPB), beating std_res_matched_flops 8/8 at all 4 depths (-0.0898 to -0.2342 BPB, p=0.00781) and maintaining highest terminal channel erank (16.96 vs 13.00 at L=36) despite birkhoff_err~3.0.",
+        "Cumulative mixing M_cum diagnoses why Helmert Raon/Uniform stall at L=36 (3.2021/3.2315 BPB): both contract to J/4 (sigma_2=1e-5/0.0, dist_J4=1e-5/0.0, j_perp_smax=0.312/0.148), whereas Sinkhorn T5/T20 (3.0669/3.0816, sigma_2=0.0275/0.0386, j_perp_smax=2.093/2.688) and exact T=0 BvN (3.1324, sigma_2=0.00976, j_perp_smax=0.870, birk=0.0) preserve orthogonal stream transport and beat Helmert 8/8 and std_res_matched_flops 8/8 (p=0.00781).",
+        "Iter 11 Stage 6.2 & 6.3 confirm M_cum & jacrev cleanly separate stability vs capacity: unconstrained_Hres explodes (sigma2=1.01e7, cond(J)=1.91e7), fixed_identity_Hres preserves sigma2=1.0 but underperforms gated_identity_row_softmax (-0.157 BPB at L=36, ch_erank=19.27, g_mean=0.240), and gated_identity_row_softmax carries cond(J)=14,807 in fp32. [v1.0.1 Erratum: Stage 6.3 '+1.091 BPB bf16_autocast collapse' RETRACTED \u2014 PyTorch 2.15 MPS torch.no_grad() SDPA kernel bug at head_dim=16 < 32; bf16_autocast trained #1 at 2.92064 BPB.]"
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/iter10_multistream_depth/multistream_depth_results.json",
+          "finding": "256 trained 8-seed checkpoints (8 models x 4 depths x 8 seeds) on paper-disjoint arXiv split (45049659992a / bc40983724b0, zero overlap) with exact float64 M_cum, float32 jacrev, CKA, and isolated MPS microbenchmarks."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "row_softmax_consensus_jacobian_amplification",
+          "mechanism": "row_softmax_T0 achieves the lowest L=36 val_bpb (3.0114) yet carries the worst consensus Jacobian conditioning (sigma_max=14.19, cond=2,482, rms_gain=2.63 vs Birkhoff 1.97-2.18), signaling potential deep-scale instability risk beyond L=36 or without warmup/RMS router norm."
+        },
+        {
+          "mode": "helmert_barycenter_collapse_at_depth",
+          "mechanism": "Exact T=0 Helmert charts lose nearly all orthogonal stream transport by L=24-36 (M_cum sigma_2 <= 0.00029 -> 1e-5), trailing BvN (-0.0697), Sinkhorn (-0.1205..-0.1352), and row_softmax (-0.1907) unanimously 8/8."
+        }
+      ],
+      "alternative_explanations": [
+        "row_softmax_T0's L=6..36 lead may depend on zero-param RMS router normalization + gradient clipping (1.0) stabilizing its 2.63x consensus Jacobian gain at d=64, 360 steps; longer multi-billion-token horizons or L>=64 could trigger instability where exact BvN or Sinkhorn overtakes it."
+      ],
+      "epistemic_boundaries": [
+        "Controlled small-scale byte-level models (d=64, 0.28M-1.61M params, 1.11M tokens/seed) with multistream routing on the FFN sublayer only; analytical FLOPs parity does not imply wall-clock parity on Apple MPS (1.82x-1.95x slower at d=64)."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_birkhoff_multistream_mhc",
+          "discriminating_criterion": "Evaluate exact T=0 BvN vs row_softmax_T0 and Sinkhorn T20 at L=64..96 and d>=256 with longer token budgets to test whether row_softmax_T0's 2,482x Jacobian condition number induces training divergence."
+        }
+      ],
+      "verified_repo_examples": [
+        "KRAFTON/Raon-1-nano",
+        "Realmbird/mhc-781m-mhc",
+        "sensenova/SenseNova-Loop-9B"
+      ],
+      "linked_observation_ids": [
+        "iter10_finding_multistream_depth_L6_to_L36_transport_and_mcum",
+        "iter11_finding_multistream_gated_vs_wallclock"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter10",
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "tensor_contract": "Exact float64 M_cum = prod_{l=0}^{L-1} H_res^{(l)} and float32 jacrev consensus Jacobian."
+      },
+      "useful_behavior": [
+        "Directly measures stream barycenter collapse (sigma2(M_cum) -> 1e-5 for Helmert by L=36)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Requires L>=24 depth and float64 matrix products for unbiased sigma2 tracking."
+      ],
+      "tested_conditions": [
+        "Upfront 8 seeds for Stage 6.1/6.2 (L=12,24,36) and Stage 6.3 L36_precision (fp32 vs bf16_autocast vs bf16_weights); Stage 6.3 stress cells (L48_lr1x, L36_lr2x, L36_lr3x) pooled-8 combining [101..404] screening with [505..808] fresh seeds without sequential adjustment."
+      ],
+      "limitations": [
+        "Stage 6.3 stress pooled-8 p-values reuse screening seeds [101..404]. [v1.0.1 Erratum: Stage 6.3 bf16 collapse was a PyTorch 2.15 MPS torch.no_grad() SDPA kernel bug at head_dim=16 < 32 (fixed via explicit boolean causal attn_mask), NOT BF16 mantissa swamping.]"
+      ],
+      "unresolved_alternatives": [
+        "Test bf16 precision & L=48/LR stress only where L=36 survivors warrant."
+      ],
+      "discriminating_followups": [
+        "Run Stage 6.1 fixed_identity/barycenter/gated_identity controls + precision stress."
+      ]
+    },
+    {
+      "mechanism_id": "mech_adaptive_discovery_csls",
+      "name": "Equivalent-Prior Adaptive Multi-Method Discovery, 5-Stage Failure Diagnosis & Experimental CSLS Hubness Audit",
+      "family_axis": "discovery_representation",
+      "computational_interface": {
+        "discovery_protocol": "Equal budget B=24 (3x8 rounds), max_per_author=2, strict equivalent Round-0 AST-IDF vocabulary extracted solely from 2 neutral starter seeds per unfamiliar domain (U4 Vision/Spatial, U5 Non-Standard MoE)",
+        "five_stage_diagnosis": "Mutually exclusive decomposition of directed retrieval misses into {candidate_generation (acquisition/extraction/query_anchor_selection), representation, hubness, ranking, display_budget}",
+        "csls_experimental_option": "Optional --use-csls --csls-k 10 hubness subtraction on component-motif/contrastive views; default production mode remains exact_cosine"
+      },
+      "invariants": [
+        "Under strictly equivalent 2-seed AST-extracted priors on U4 & U5 (B=24), static popularity-blind lexical search achieves highest mean explanatory value (72.53, 4.0/7 ideas, prec 0.6041, 12.5 low-pop TPs, 0.0 vocab-blind), whereas iterative 8-view Atlas lifts vocabulary-blind TPs 4.5x (1.0->4.5) and adaptive multi-method matches peak precision (0.6041) with 2.0 vocab-blind TPs at 0.00-0.10 Jaccard overlap.",
+        "5-stage diagnosis proves blind held_out_eval_iter10 B=25 misses (17 total) split cleanly into 0 candidate_generation, 5 representation, 4 hubness, 6 ranking, and 2 display_budget (0 should_separate collisions).",
+        "Experimental CSLS (k=10) does NOT uniformly improve retrieval: while adding +1 blind10 union B=25 hit (3->4), it regresses solo multiscale_motif B=25 (-2 hits, 0.375->0.292) and dev Iter 8 union (0.350->0.300) and drops dev Iter 9 mechanism_contrastive separation (1.000->0.750); exact_cosine stays default.",
+        "Iter 11 U6 (audio_speech) & U7 (robotics_rl) matched B=24 + U4/U5 stoplist regression (0 leakage): W_adaptive_filtered leads rubric EV (84.15, precision 0.750, 4.5 vocab-blind TPs) [v1.0.1 Erratum: W_independent_explore's 17.0 outside-rubric & 78.75 negative-evidence scores RETRACTED \u2014 algebraic off-modality false-positive tautology (outside_rubric approx FP = 24 - TP; random controls tagged is_contrast_probe=True).] On blind held_out_eval_iter11 (B=25, csls_k=10): union_diversity_interleaved hits 14->14 (net 0, 2 regressions on openvla_proprio, MRR 0.3447->0.2638, pruner_vla_divergence separation_satisfied True->False); single_mechanism_contrastive hits 9->10 (net +1: aria_ui_finetune None->2, MRR 0.2516->0.2743, at cost of rank-25 should_separate collision on pruner_vla_divergence); single_multiscale_motif hits 2->2 (net 0); 5-stage diag misses_rescued_into_constituent_top_25=0 \u2014 confirming use_csls=False default."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/iter10_adaptive_discovery/adaptive_discovery_results.json",
+          "finding": "3/7 disconnected out-of-seed idea families per domain (V4/V6/V7 in U4; M3/M4/M5 in U5) were universally missed by all 6 workflows from 2 neutral seeds, proving seed-neighborhood saturation without broader lexical/structural exploration."
+        },
+        {
+          "repo_id": "corpus/layer3/atlas_union_eval.json",
+          "finding": "Non-fused 8-view union + experimental CSLS A/B evaluated across 6 separated cohorts incl. retired dev_regression_iter9 (16 pairs) and strictly blind held_out_eval_iter10 (16 pairs, 0 overlap)."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "iterative_round_budget_drift_and_saturation",
+          "mechanism": "Allocating 3x8 iterative rounds under fixed B=24 lost -1 idea and -5.27..-7.00 EV on lexical expansion and -5.92..-7.22 EV on adaptive multi-method vs best static pass due to hub drift and disconnected out-of-seed mechanisms."
+        },
+        {
+          "mode": "csls_over_penalization_of_dense_true_families",
+          "mechanism": "Subtracting k=10 mean neighborhood similarity demotes genuine cross-lab implementations that sit inside dense popular families, regressing solo multiscale_motif on blind10."
+        }
+      ],
+      "alternative_explanations": [
+        "Disconnected idea families (e.g., ToMe token pruning vs PixelShuffle, or Expert-Choice MoE vs Shared-Expert MoE) share neither variable names nor AST motifs with starter seeds; discovering them requires independent topic/taxonomy seeding rather than multi-hop walking from 2 seeds."
+      ],
+      "epistemic_boundaries": [
+        "Evaluated across 2 new unfamiliar domains (U4, U5) at fixed B=24 and 16 blind Iter 10 retrieval pairs; Compositional HDC (`corpus/layer3/hdc_pilot/`) remains an experimental sidecar benchmark, NOT a primary retrieval substrate."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_ref_relative_contrastive_ast",
+          "discriminating_criterion": "Combine popularity-blind lexical sweeps (for breadth/EV) with question-directed solo multiscale_motif + mechanism_contrastive (for vocab-blind structural transfers) and test whether hybrid breadth+structure breaks the 4/7 idea ceiling on U4/U5."
+        }
+      ],
+      "verified_repo_examples": [
+        "OpenGVLab/InternVL-Chat-V1-5",
+        "HuggingFaceM4/VLM_WebSight_finetuned",
+        "inclusionAI/Ling-lite",
+        "empero-ai/Quark-150M-128K-Zero"
+      ],
+      "linked_observation_ids": [
+        "iter10_finding_adaptive_discovery_csls_and_5stage_diag",
+        "iter11_finding_discovery_u6_u7_and_new_mechanisms",
+        "iter11_finding_blind_iter11_retrieval_and_diag"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter10",
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "discovery_protocol": "Equal budget B=24 (3x8 rounds), max_per_author=2, strict equivalent Round-0 AST-IDF vocabulary extracted solely from 2 neutral starter seeds per unfamiliar domain (U4 Vision/Spatial, U5 Non-Standard MoE)",
+        "five_stage_diagnosis": "Mutually exclusive decomposition of directed retrieval misses into {candidate_generation (acquisition/extraction/query_anchor_selection), representation, hubness, ranking, display_budget}",
+        "csls_experimental_option": "Optional --use-csls --csls-k 10 hubness subtraction on component-motif/contrastive views; default production mode remains exact_cosine"
+      },
+      "useful_behavior": [
+        "Under strictly equivalent 2-seed AST-extracted priors on U4 & U5 (B=24), static popularity-blind lexical search achieves highest mean explanatory value (72.53, 4.0/7 ideas, prec 0.6041, 12.5 low-pop TPs, 0.0 vocab-blind), whereas iterative 8-view Atlas lifts vocabulary-blind TPs 4.5x (1.0->4.5) and adaptive multi-method matches peak precision (0.6041) with 2.0 vocab-blind TPs at 0.00-0.10 Jaccard overlap.",
+        "5-stage diagnosis proves blind held_out_eval_iter10 B=25 misses (17 total) split cleanly into 0 candidate_generation, 5 representation, 4 hubness, 6 ranking, and 2 display_budget (0 should_separate collisions)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "iterative_round_budget_drift_and_saturation",
+        "csls_over_penalization_of_dense_true_families"
+      ],
+      "tested_conditions": [
+        "U4, U5, U6 (audio_speech), U7 (robotics_rl) at B=24; held_out_eval_iter11 (18 pairs, 0 overlap)."
+      ],
+      "limitations": [
+        "Evaluated across 2 new unfamiliar domains (U4, U5) at fixed B=24 and 16 blind Iter 10 retrieval pairs; Compositional HDC (`corpus/layer3/hdc_pilot/`) remains an experimental sidecar benchmark, NOT a primary retrieval substrate.",
+        "[v1.0.1 Erratum] U6/U7 outside_rubric_novel_bundles and negative_evidence_score rewarded off-modality false positives and random controls; fixed in v1.0.1 (`iter11_hypothesis_discovery.py`)."
+      ],
+      "unresolved_alternatives": [
+        "Disconnected idea families (e.g., ToMe token pruning vs PixelShuffle, or Expert-Choice MoE vs Shared-Expert MoE) share neither variable names nor AST motifs with starter seeds; discovering them requires independent topic/taxonomy seeding rather than multi-hop walking from 2 seeds."
+      ],
+      "discriminating_followups": [
+        "Combine popularity-blind lexical sweeps (for breadth/EV) with question-directed solo multiscale_motif + mechanism_contrastive (for vocab-blind structural transfers) and test whether hybrid breadth+structure breaks the 4/7 idea ceiling on U4/U5."
+      ]
+    },
+    {
+      "mechanism_id": "mech_gated_identity_row_softmax_routing",
+      "name": "Gated-Identity Multi-Stream Residual Routing H_res = (1-g)I_n + gP_row_softmax",
+      "family_axis": "residual_topology_multistream",
+      "computational_interface": {
+        "parameterization": "H_res(X_l) = (1 - g(X_l)) I_n + g(X_l) softmax_row(Z(X_l)) with learned scalar gate g in (0,1) and RMS-normalized router input",
+        "fixed_controls": "fixed_identity_Hres (g=0), fixed_barycenter_Hres (J_n/n), unconstrained_Hres, fixed_g02 controls"
+      },
+      "invariants": [
+        "Wins #1 in fp32 across L=12 (3.23939), L=24 (3.02423, -0.2318 vs std_res), L=36 (2.93257, -0.3106 vs std_res, layer-mean gate g=0.240, mid_stream_diff_channel_erank=19.27, terminal prefix sigma2=0.00389), and L=48_lr1x (scr4 2.90006, fresh4 2.90313, pooled-8 2.90159, -0.37840 vs std_res 3.27999).",
+        "Captures roughly double the BPB gain of fixed_identity_Hres (3.08929 at L=36, -0.1539 vs std_res), proving learned conditional mixing contributes beyond bare multi-lane width."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/iter11_multistream_transport/multistream_transport_results.json",
+          "finding": "L36 per-layer gate mean averages g_mean=0.240 while maintaining ch_erank=19.27 and avoiding Helmert barycenter collapse."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "mps_torch215_bf16_sdpa_nograd_kernel_bug_erratum",
+          "mechanism": "[v1.0.1 Erratum] Prior 'unscaled_bf16_precision_collapse' RETRACTED: bf16_autocast trained #1 at 2.92064 BPB (beating fp32's 2.92430) and preserved #1-#4 ranks; the +1.091 BPB validation jump was caused by PyTorch 2.15 MPS torch.no_grad() bf16 SDPA with is_causal=True at head_dim=16 < 32 (fixed via explicit boolean causal attn_mask)."
+        },
+        {
+          "mode": "fixed_wallclock_mps_slowdown_defeat",
+          "mechanism": "Incurs 1.814x-1.824x MPS step overhead vs std_res, losing 8/8 in fixed-wall-clock races at L=24 (3.02423 vs std_res_wallclock_more_steps 2.39288) and L=36 (2.93257 vs 2.35858)."
+        }
+      ],
+      "alternative_explanations": [
+        "Precision sensitivity may stem from unscaled softmax/gate exponents and high Jacobian condition number (cond(J_par)=14,807 in fp32) rather than an intrinsic mathematical flaw of convex-identity charts."
+      ],
+      "epistemic_boundaries": [
+        "Evaluated on d=64 n=4 byte-level arXiv T=96 benchmarks on Apple MPS; requires mixed-precision router stabilization and fused routing kernels before claiming wall-clock utility."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_birkhoff_multistream_mhc",
+          "discriminating_criterion": "Compare fp32-master-logit gated_identity_row_softmax vs gated_identity_bvn at L=36..48 under bf16_autocast and larger d_model>=512 where routing launches amortize."
+        }
+      ],
+      "verified_repo_examples": [
+        "KRAFTON/Raon-1-nano",
+        "Realmbird/mhc-781m-mhc"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_multistream_gated_vs_wallclock"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "chart": "H_res = (1 - g) I_n + g row_softmax(Z)",
+        "anchor_findings": "Stage 6.1-6.4 fp32 vs bf16 & contention-free wall-clock race."
+      },
+      "useful_behavior": [
+        "fp32 depth-consistent BPB reduction (-0.232 at L=24, -0.311 at L=36, -0.378 at L=48_lr1x pooled-8 [-0.367 fresh-4] vs std_res)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Loses 8/8 to std_res at matched isolated MPS wall-clock seconds (1.81x-1.82x slower step time; d=64 sits in the >95% MPS launch-dispatch floor with 21.74x-23.1x param ratios).",
+        "[v1.0.1 Erratum] Stage 6.3 '+1.00..+1.09 BPB bf16 regression' RETRACTED (PyTorch 2.15 MPS no_grad SDPA kernel bug at head_dim=16)."
+      ],
+      "tested_conditions": [
+        "Upfront 8 seeds for Stage 6.1 (L=12,24,36), Stage 6.3 L36_precision (fp32/bf16_autocast/bf16_weights), and Stage 6.4 wall-clock; Stage 6.3 stress cells (L48_lr1x, L36_lr2x, L36_lr3x) promoted 3/3 from [101..404] into [101..808] pooled runs without sequential adjustment."
+      ],
+      "limitations": [
+        "Stage 6.3 stress pooled-8 p-values reuse screening seeds [101..404] (fresh-4 [505..808] gated vs std_res: L48_lr1x -0.36695 4/4, L36_lr2x -0.43825 4/4, L36_lr3x -0.41526 4/4, p_fresh4=0.125). [v1.0.1 Erratum: Stage 6.3 bf16 precision reversal & mantissa-swamping claims RETRACTED \u2014 PyTorch 2.15 MPS torch.no_grad() bf16 SDPA bug at head_dim=16 < 32; fixed via explicit boolean causal attn_mask.]"
+      ],
+      "unresolved_alternatives": [
+        "Whether fp32-scaled router softmax eliminates the bf16 reversal without losing fp32 gains."
+      ],
+      "discriminating_followups": [
+        "Benchmark fp32-logit-cast gated_identity_row_softmax + fused Metal/Triton routing at d>=512."
+      ]
+    },
+    {
+      "mechanism_id": "mech_hyperbolic_lorentz_radius_mrl",
+      "name": "Hyperbolic Lorentz Radius-Rescaled Matryoshka Representation Learning (MRL)",
+      "family_axis": "embedding_geometry_prefix_retrieval",
+      "computational_interface": {
+        "manifold": "Lorentz hyperboloid H^d with explicit radial temperature rescaling on prefix dimensions d_prefix in {4, 8, 16, 64}",
+        "baselines": "euclidean_mrl vs lorentz_raw_tangent vs lorentz_radius_rescaled (0.0% param mismatch, 18,689 params)"
+      },
+      "invariants": [
+        "At 0.0% relative parameter mismatch across 8 seeds (MPS, 300 steps), lorentz_radius_rescaled outperforms both euclidean_mrl (0.8001 vs 0.6904 at d=4, p=0.007812; 0.8951 vs 0.8885 at d=8, p=0.039062) and lorentz_raw_tangent at d=8 (0.8951 vs 0.8771, p=0.023438).",
+        "Cross-dimensional trade-off reverses at larger widths: euclidean_mrl overtakes hyperbolic variants at d=16 (0.9362 vs 0.9113) and d=64 (0.9507 vs 0.9154, p=0.007812)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "YARlabs/v5_Embedding_0.5B",
+          "finding": "[v1.0.1 Erratum] Prior '0.0005 flat Euclidean origin' claim RETRACTED: iter11_new_mechanisms.py's 128 KiB whole-tensor cap skipped head_mrl.linear.weight ([128, 1024] F32 = 512 KiB) and all 2D controls, comparing 1D head_mrl.linear.bias (rms=0.000235) vs 1D LayerNorm weights (rms=0.201-0.512)."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "full_dimension_hyperbolic_curvature_ceiling",
+          "mechanism": "At d=16 and d=64, Lorentz curvature/radial clamping sacrifices asymptotic capacity relative to Euclidean MRL (-0.0352 MRR at d=64, p=0.007812)."
+        }
+      ],
+      "alternative_explanations": [
+        "Observed ultra-low-dim advantage on synthetic hierarchical trees may weaken on flat non-hierarchical real text retrieval corpora."
+      ],
+      "epistemic_boundaries": [
+        "Hierarchical synthetic proxy only; requires real BEIR/MTEB prefix benchmark confirmation.",
+        "[v1.0.1 Erratum] Downgraded from 'replicated' (which rested on provisional obs L250) to 'contested': lorentz_radius_rescaled failed its primary d=4 comparison vs lorentz_raw_tangent (0.8001 vs 0.8063, p=0.547), lost 8/8 to euclidean_mrl at d=16 and d=64, and the YARlabs 0.0005 motivating probe was a 128 KiB bias-vs-LayerNorm artifact."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_question_profile_union_retrieval",
+          "discriminating_criterion": "Evaluate hybrid Euclidean-full / Lorentz-prefix dual heads on real multi-hop hierarchical code retrieval benchmarks."
+        }
+      ],
+      "verified_repo_examples": [
+        "YARlabs/v5_Embedding_0.5B"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_discovery_u6_u7_and_new_mechanisms"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "parameter_parity": "Exact 18,689 params across all 3 geometries (0.0% mismatch)."
+      },
+      "useful_behavior": [
+        "Significant prefix MRR boost at ultra-compact d=4 (+0.1097, p=0.0078) and d=8 (+0.0066 vs Euclidean p=0.0391, +0.0181 vs raw tangent p=0.0234)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Trades -0.025 (d=16) to -0.035 (d=64) full-dimension MRR for extreme prefix compression."
+      ],
+      "tested_conditions": [
+        "8 paired seeds, 300 steps, prefix dims {4, 8, 16, 64}, MPS drift guard clean."
+      ],
+      "limitations": [
+        "Hierarchical synthetic proxy only; requires real BEIR/MTEB prefix benchmark confirmation.",
+        "[v1.0.1 Erratum] Downgraded from 'replicated' (which rested on provisional obs L250) to 'contested': lorentz_radius_rescaled failed its primary d=4 comparison vs lorentz_raw_tangent (0.8001 vs 0.8063, p=0.547), lost 8/8 to euclidean_mrl at d=16 and d=64, and the YARlabs 0.0005 motivating probe was a 128 KiB bias-vs-LayerNorm artifact."
+      ],
+      "unresolved_alternatives": [
+        "Per-prefix learned Euclidean+Lorentz gating may retain both d=4..8 and d=64 accuracy."
+      ],
+      "discriminating_followups": [
+        "Test radius-rescaled Lorentz MRL on real hierarchical code/taxonomy retrieval at d=64..768."
+      ]
+    },
+    {
+      "mechanism_id": "mech_continuous_flow_vs_discrete_codec",
+      "name": "Continuous Flow-Matching vs Mixture-of-Gaussians vs Discrete-Binned Codec/Action Heads",
+      "family_axis": "continuous_multimodal_output_head",
+      "computational_interface": {
+        "heads": "discrete_binned_softmax vs continuous_flow_matching (iterative ODE velocity) vs mixture_of_gaussians (MoG k=2)",
+        "grounding": "Anchored by 7 audio_speech codecs (xcodec2, MOSS-TTS, YuE2-3B) & 10 robotics_rl VLA policies"
+      },
+      "invariants": [
+        "At matched capacity across 8 seeds, continuous_flow_matching reduces multimodal action MSE vs discrete_binned_softmax (1.5324 vs 1.7870, mean diff -0.2546, exact sign-flip p=0.007812, mode coverage 0.9985).",
+        "Mixture-of-Gaussians (k=2) outperforms both discrete_binned_softmax (0.8126 vs 1.7870, p=0.007812) and continuous_flow_matching (p=0.007812) on low-dimensional bimodal control without iterative ODE steps."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "HKUSTAudio/xcodec2",
+          "finding": "Phase 1A HTTP 206 screening grounded 7 audio codecs and 10 robotics VLAs prior to controlled proxy comparison."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "mps_warmup_drift_preliminary_gate",
+          "mechanism": "Phase 1B recorded -13.82% MPS kernel drift (0.2696->0.2324 ms, exceeding 3% guard) due to cold MPS warmup; treated strictly as preliminary pending drift-free confirmation."
+        }
+      ],
+      "alternative_explanations": [
+        "Low-dimensional synthetic action MSE strongly favors analytic k=2 MoG; high-dimensional 64-D acoustic/trajectory spaces with >10 modes may reverse the MoG vs Flow-Matching ordering."
+      ],
+      "epistemic_boundaries": [
+        "Preliminary 8-seed clean-room multimodal MSE proxy with -13.82% MPS drift alert; do not extrapolate MoG > Flow to high-dimensional continuous audio codecs without dimensional scaling."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_hyperbolic_lorentz_radius_mrl",
+          "discriminating_criterion": "Evaluate Flow-Matching vs k-component MoG across action/codec dimensionality D in {2, 16, 64, 256} under drift-clean MPS isolation."
+        }
+      ],
+      "verified_repo_examples": [
+        "HKUSTAudio/xcodec2",
+        "OpenMOSS-Team/MOSS-TTS"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_discovery_u6_u7_and_new_mechanisms"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "preliminary",
+      "interface_and_assumptions": {
+        "anchor_domains": "U6 audio_speech codecs (7 verified) + U7 robotics_rl VLAs (10 verified)."
+      },
+      "useful_behavior": [
+        "Continuous Flow-Matching avoids binning quantization error (-0.2546 MSE vs discrete_binned_softmax, p=0.007812)."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Single-pass MoG-k2 avoids ODE rollout latency while halving MSE on bimodal low-D control."
+      ],
+      "tested_conditions": [
+        "8 paired seeds, multimodal action MSE & mode coverage, MPS backend (note -13.82% warmup drift)."
+      ],
+      "limitations": [
+        "MPS drift check failed 3% threshold (-13.82%); synthetic low-dimensional target space."
+      ],
+      "unresolved_alternatives": [
+        "Dimensional crossover between analytic MoG and iterative Flow-Matching at D>=64."
+      ],
+      "discriminating_followups": [
+        "Re-run drift-clean MPS isolation + D in {8, 64, 256} multi-mode codec benchmark."
+      ]
+    },
+    {
+      "mechanism_id": "mech_activation_aware_asvd_and_induction",
+      "name": "Activation-Aware ASVD Compression & Multi-Level Checkpoint Induction Sign Reversal",
+      "family_axis": "capacity_trajectories_and_compression",
+      "computational_interface": {
+        "asvd_scaling": "Weight factorization weighted by calibration activation diagonal scale S: W ~ (U Sigma_r V^T) S^{-1}, compared to naive SVD on down_proj layers",
+        "four_level_probe": "Disjoint calibration_selection vs held_out_evaluation measuring Level-1 param erank, Level-2 act erank, Level-3 calibration-mean KL, Level-4 prose/code/induction delta-BPB"
+      },
+      "invariants": [
+        "On SmolLM2-1.7B -> SmolLM2-1.7B-Instruct (219/219 compatible tensors, median rel L2 disp 0.0568), activation-aware ASVD yields 21.5x lower code delta-BPB than naive SVD at rank=0.50 (0.01721 vs 0.36952) and 21.15x lower at rank=0.25 (0.08368 vs 1.76993).",
+        "Across EleutherAI/pythia-160m (6 steps, 144 heads) and pythia-70m (5 steps, 48 heads), induction heads undergo a sharp step512 -> step4000 causal sign reversal: ablating top-KL heads slightly helps or is neutral at step512 (-0.0248 / -0.0044 induction delta-BPB) then flips sharply harmful by step4000 (+0.6601 / +0.4618) through step143000 (+1.2019 / +0.9111).",
+        "[v1.0.1 Erratum] Prior Iter 11 0/34 expanded capacity-lock audit (static_semantics=[] unreachable; _CONTROL_MECH_RE 391/446 = 87.67% bias/SwiGLU; IlyaSVD username match) and Zyphra/Zamba2-1.2B '100% < 16 tokens' decay claim (omitted softplus(dt_bias), understating median ~32x and max ~2,800x; 30.86% >= 16 tok) are RETRACTED. OLMo-2-0425-1B sliced 0.39% ([8, 2048]) of q_proj. Pythia Levels 2-3 contained 51.13% unmasked right-padding and depth-confounded pooled L2-vs-L3 Spearman flipped sign within-layer (+0.3060 -> -0.0728 on 160m; +0.2505 -> -0.2024 on 70m). SmolLM2 ASVD 21.5x and Pythia step512->4000 induction sign reversal remain valid."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "finding": "219/219 tensors layout-compatible; ASVD preserves code BPB within +0.0172 at 50% rank vs naive SVD +0.3695."
+        },
+        {
+          "repo_id": "EleutherAI/pythia-160m",
+          "finding": "Disjoint calibration vs eval splits replicate L1 weight-erank vs L3/L4 dissociation (step143000 L3-vs-L4 rho=+0.3166; pythia-70m L1-vs-L4 rho=-0.0917)."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "weight_erank_causal_dissociation",
+          "mechanism": "Level-1 parameter erank poorly predicts Level-4 causal task usefulness (pythia-70m step143000 L1-vs-L4 rho=-0.0917), confirming static SVD rank alone cannot replace activation/causal probes."
+        },
+        {
+          "mode": "unweighted_svd_code_catastrophe",
+          "mechanism": "Naive weight-only SVD truncation at rank<=0.50 destroys salient activation-weighted code channels (+0.37..+1.77 BPB vs ASVD +0.017..+0.084)."
+        }
+      ],
+      "alternative_explanations": [
+        "ASVD calibration sensitivity depends on domain alignment of calibration activations; prose calibration against code evaluation still outperformed naive SVD 21x, though code-specific calibration may differ."
+      ],
+      "epistemic_boundaries": [
+        "Pythia live trajectory uses standard autoregressive transformers rather than custom SSM/MoE checkpoints.",
+        "[v1.0.1 Erratum] Retracts Iter 11 0/34 expanded lock audit and Zamba2 dt_bias-omitted spectrum; qualifies OLMo-2 0.39% q_proj slice and Pythia 51.13% right-padding / within-layer L2-vs-L3 sign flip."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_hard_vs_soft_capacity_traps",
+          "discriminating_criterion": "Apply ASVD + 4-level calibration-mean ablation to sparse MoE routers (OLMoE) vs hybrid Mamba blocks (Zamba2) at 1B-7B scale."
+        }
+      ],
+      "verified_repo_examples": [
+        "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+        "EleutherAI/pythia-160m",
+        "allenai/OLMoE-1B-7B-0924"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_capacity_trajectories_and_asvd"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "split_hygiene": "Strictly disjoint calibration_selection (for KL/ASVD scaling) vs held_out_evaluation (for delta-BPB)."
+      },
+      "useful_behavior": [
+        "ASVD preserves 21.5x better code perplexity at 50% rank truncation; calibration-mean ablation captures exact step512->4000 induction emergence."
+      ],
+      "resource_optimization_tradeoffs": [
+        "28/28 parent-child HTTP 206 audits in 5.34 MB + 22.60 MB passive trajectory scans (zero remote code execution)."
+      ],
+      "tested_conditions": [
+        "28 parent-child pairs, 34 targeted + 14 random checkpoints, OLMoE/OLMo-2/Zamba2 trajectories, Pythia-160m (6 steps) & Pythia-70m (5 steps), SmolLM2-1.7B SVD/ASVD."
+      ],
+      "limitations": [
+        "Pythia live trajectory uses standard autoregressive transformers rather than custom SSM/MoE checkpoints.",
+        "[v1.0.1 Erratum] Retracts Iter 11 0/34 expanded lock audit and Zamba2 dt_bias-omitted spectrum; qualifies OLMo-2 0.39% q_proj slice and Pythia 51.13% right-padding / within-layer L2-vs-L3 sign flip."
+      ],
+      "unresolved_alternatives": [
+        "Whether calibration-mean replacement underestimates synergistic multi-head circuits."
+      ],
+      "discriminating_followups": [
+        "Extend 4-level causal ablation to OLMo-2-1B or Zamba2-1.2B hybrid attention/SSM layers."
+      ]
+    },
+    {
+      "mechanism_id": "mech_recursive_sibling_speculative_tree",
+      "name": "Exact Recursive Sequential-Sibling Residual Speculative Tree Verification & OOD Boundary",
+      "family_axis": "inference_speculative_decoding",
+      "computational_interface": {
+        "tree_rule": "Recursive sequential-sibling residual update p^(j) = max(0, p^(j-1) - q^(j-1)) / Z_j with Z_j = 1 - sum_{s in S_u} min(p^(j-1)(s), q^(j-1)(s)), zero-proposal guard, Z_j<=1e-12 fallback, and single-pass 4D causal tree mask + DynamicCache compaction",
+        "tree_shape": "(2, 2, 1) branching factor (n_tree=11 nodes), 16,384 exact shortlist"
+      },
+      "invariants": [
+        "Exact mathematical identity verified in fp64 enumeration (L1 <= 6.07e-17 < 1e-12), fp32 greedy (640/640 tokens exact vs AR_1tok), and direct fp32 DynamicCache post-compaction (K, V) tensor equivalence (24/28 layers max_k_abs_diff <= 3.2e-4, kv_allclose=True).",
+        "On in-domain SmolLM2-1.7B T=0.8 (48 prompts), (2,2,1) tree significantly raises mean accepted draft length tau (+0.1606, 1.1563 vs 0.9957 flat K=5, exact p=0.0154, 29/48 prompts improved)."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "finding": "Despite higher tau (+0.1606), tree_fused_T08 runs -44.11 tok/s slower than flat_K5_fused_T08 (92.79 vs 133.94 tok/s; paired mean 95.17 vs 139.28 tok/s, p=5e-5, 0/48 faster) due to 9.69 ms/round per-node residual sampling + 0.50 ms KV compaction overhead."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "python_host_per_node_tree_sampling_bottleneck",
+          "mechanism": "Serial Python sibling residual loops spend 9.69-10.4 ms/round in sampling overhead at batch=1 MPS, erasing the +0.1606 tau gain and making stochastic tree decoding slower than AR (0.761x)."
+        },
+        {
+          "mode": "ood_prose_acceptance_collapse",
+          "mechanism": "On untouched sealed wikitext/fineweb OOD prompts, SmolLM2 tau collapses from ~0.81-1.10 to 0.3427 (flat K=3 fused, 0.847x AR) and 0.4461 (tree fused, 0.540x AR)."
+        }
+      ],
+      "alternative_explanations": [
+        "Custom C++/Metal vectorized tree residual kernels or larger >=7B targets (where target forward dominates 10.88 ms) could flip tree verification net-positive for in-domain prompts, though OOD draft mismatch remains."
+      ],
+      "epistemic_boundaries": [
+        "Verified on 1.7B batch_size=1 Apple MPS; exactness requires fp32 for bit/logit parity (bf16 exhibits Metal q_len non-associativity) and in-domain alignment for positive speedup."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_subword_kv_speculative_shortlist",
+          "discriminating_criterion": "Compare fused C++/Triton tree sampler vs flat K=3 shortlist on 7B-14B targets across both in-domain and OOD prompt mixtures."
+        }
+      ],
+      "verified_repo_examples": [
+        "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+        "Qwen/Qwen3-1.7B"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_speculative_scaling_tree_and_ood"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "verification_separation": "Strictly separated fp64 mathematical exactness, finite-sample consistency, and bf16 Metal kernel non-associativity."
+      },
+      "useful_behavior": [
+        "Provably exact tree marginal (L1 <= 6.1e-17) + exact DynamicCache KV compaction + +0.1606 tau gain at T=0.8."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Loses -44.11 tok/s on 1.7B MPS (p=5e-5, 0/48 prompts faster) due to 9.69 ms/round sampling overhead; OOD tau drops to 0.34-0.45."
+      ],
+      "tested_conditions": [
+        "SmolLM2-1.7B (2.5M + 10M drafter, 48 dev + 48 sealed OOD prompts) & Qwen3-1.7B (2.5M gate), fp64/fp32/bf16."
+      ],
+      "limitations": [
+        "Single-stream Python residual verifier not compiled into fused Metal kernel; Qwen3 halted at 2.5M gate.",
+        "[v1.0.1 Erratum] build_extended_scaling_train_corpus loaded 0 FineWeb-Edu training docs (arxiv_papers saturated 75,000 first), and 'tree_fused_T08' retained per-node .item() host syncs inside recursive_tree_verify_torch (92.794 vs 93.169 tok/s = 0% speedup vs tree_legacy_T08, whereas tree_greedy_T00 achieved 1.11x-1.20x). Both fixed in v1.0.1."
+      ],
+      "unresolved_alternatives": [
+        "Multi-domain distillation data mixing to close the 0.85 -> 0.35 OOD tau collapse."
+      ],
+      "discriminating_followups": [
+        "Distill 10M+ drafter on diverse OOD mixtures and compile fused Metal/CUDA tree residual sampling."
+      ]
+    },
+    {
+      "mechanism_id": "mech_question_profile_union_retrieval",
+      "name": "Question-Profile Non-Fused Union Retrieval & Blind 5-Stage Failure Attribution",
+      "family_axis": "retrieval_architecture_evaluation",
+      "computational_interface": {
+        "question_profiles": "Optional question_profile in {'operator_transfer','parent_divergence','cross_modality_motif','family_lineage','contradictory_contrast'} and validated view_budget_map (exact_cosine default, use_csls=False)",
+        "union_ordering": "Non-fused scope-aware union (`interleaved_by_rank` / `diversity_interleaved`), zero global score normalization"
+      },
+      "invariants": [
+        "On strictly blind zero-overlap held_out_eval_iter11 (18 pairs: 14 should_link, 4 should_separate), scope-aware interleaved_by_rank achieves 0.6364 directional recall, 0.5038 (k=5,10) -> 0.5053 (k=20,25) displayed directional MRR, and 1.0000 should_separate clean rate (0 collisions).",
+        "5-stage failure decomposition (iter11_failure_diag_blind11.json, budget_k=25) decomposes all 8 misses across 22 directed queries into 4 candidate_generation (all 4 acquisition), 2 representation, 1 hubness, 1 ranking, and 0 display_budget.",
+        "Experimental CSLS (k=10, B=25) is scope-dependent on blind11: under union_diversity_interleaved it rescued 0 misses (14->14 hits), cut MRR (0.3447 -> 0.2638), regressed iter11_robo_openvla_proprio_link (1->13 A->B, 1->7 B1->A), and flipped iter11_robo_pruner_vla_divergence separation_satisfied (True->False); under single_mechanism_contrastive it moved 9->10 hits (0.4091->0.4545, rescuing aria_ui None->2 and nudging timer 8->7 while regressing openvla 13->17) at the cost of a rank-25 separation collision on iter11_robo_pruner_vla_divergence (sep 1.0000->0.9286); in 5-stage diag it rescued 0 union misses into constituent top-25."
+      ],
+      "learned_parameter_observations": [
+        {
+          "repo_id": "corpus/layer3/iter11_failure_diag_blind11.json",
+          "finding": "Half of all blind11 misses (4/8) originate in Layer 1 acquisition coverage rather than ranking/display truncation (0/8 display_budget)."
+        }
+      ],
+      "failure_modes": [
+        {
+          "mode": "layer1_acquisition_bottleneck_for_novel_domains",
+          "mechanism": "4/8 blind11 directed misses trace directly to candidate_generation.acquisition (repos lacking indexed .py files under current Layer 1 regex/author caps), unfixable by downstream re-ranking."
+        },
+        {
+          "mode": "csls_rank_degradation_on_vla_divergence",
+          "mechanism": "CSLS k=10 cuts union_diversity_interleaved MRR (0.3447->0.2638, 0 net hits), regresses openvla (1->13 A->B, 1->7 B1->A) & single_mechanism_contrastive openvla (13->17), and induces a rank-25 separation collision on iter11_robo_pruner_vla_divergence (sep 1.0->0.9286 in mechanism_contrastive)."
+        }
+      ],
+      "alternative_explanations": [
+        "Unobserved acquisition gaps (AG-2: 57.31% weight-bearing .py repos missed completely by DEFAULT_ARCH_PY_REGEX) explain why downstream structural views cannot recover unindexed dependencies."
+      ],
+      "epistemic_boundaries": [
+        "Evaluated on 18 zero-overlap blind11 pairs; recall ceiling (0.6364) is bounded by Layer 1 acquisition coverage (4 acquisition misses)."
+      ],
+      "potentially_complementary_mechanisms": [
+        {
+          "target_mechanism_id": "mech_adaptive_discovery_csls",
+          "discriminating_criterion": "Measure blind11 candidate_generation recall recovery after relaxing DEFAULT_ARCH_PY_REGEX / helper closure acquisition."
+        }
+      ],
+      "verified_repo_examples": [
+        "corpus/layer3/atlas_union_eval.json",
+        "corpus/layer3/iter11_failure_diag_blind11.json"
+      ],
+      "linked_observation_ids": [
+        "iter11_finding_blind_iter11_retrieval_and_diag"
+      ],
+      "updated_at_utc": "2026-12-10T02:35:00Z",
+      "source_iterations": [
+        "iter11"
+      ],
+      "verification_status": "contested",
+      "interface_and_assumptions": {
+        "no_score_fusion": "Strictly preserves distinct view geometries; view_budget_map validates unknown/negative/all-zero errors."
+      },
+      "useful_behavior": [
+        "0.6364 directional recall, 0.5053 MRR, 1.0000 separation clean rate on blind held_out_eval_iter11 with zero cross-view score corruption."
+      ],
+      "resource_optimization_tradeoffs": [
+        "Exposes per-query hubness diagnostics (`query_hubness_rT`) without forcing global CSLS penalties."
+      ],
+      "tested_conditions": [
+        "held_out_eval_iter11 (18 pairs, 0 overlap with all prior cohorts), k in {5,10,20,25}, budget=25 5-stage diagnostic."
+      ],
+      "limitations": [
+        "4/8 misses caused upstream by Layer 1 acquisition gaps outside retrieval scope.",
+        "[v1.0.1 Erratum] elevated_hubness fired on 22/22 (100%) blind11 queries; operator_transfer regressed blind11 cond_div (1/3 -> 0/3) and dev Iter 7/8 oracle recall (0.35->0.30, 0.50->0.45); 10/14 (71.4%) blind11 hits are same-author/declared-parent pairs (4/12 = 33.3% cross-lab, 0/6 audio); and Inflect-Micro-v2 (VITS) vs Kokoro-Conversational (StyleTTS2) is a mislabeled pair (0/3 shared named classes)."
+      ],
+      "unresolved_alternatives": [
+        "Dynamic per-query view_budget_map conditioned on query_hubness_rT + file-coverage metadata."
+      ],
+      "discriminating_followups": [
+        "Expand Layer 1 multi-file helper capture (AG-2) and re-measure blind11 acquisition misses."
+      ]
+    }
+  ]
+}
