@@ -52,7 +52,7 @@ export default function NichesView() {
         </div>
         <h2 className="view__title">Structural niches and the curated bundle slice</h2>
         <p className="view__lede">
-          Niches group architecture lineages by shared AST and config structure. Bundles are a curated slice of clean_arch
+          Niches group architecture lineages by shared AST and config structure. Bundles are a curated slice of <code>clean_arch</code>{" "}
           bundles. Both are exports, not the full corpus, so every count below is shown against the corpus total.
         </p>
       </header>

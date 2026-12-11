@@ -16,7 +16,7 @@
   --hair-strong: #cfd5de;
   --ink: #111827;
   --ink-2: #526071;
-  --ink-3: #7a8696;
+  --ink-3: #66727f;
   --accent: #2f6fb0;
   --code-bg: #eef1f5;
   --hover: #f1f4f8;
@@ -62,7 +62,7 @@
   --hair-strong: #323c4c;
   --ink: #e6e9ef;
   --ink-2: #9aa6b6;
-  --ink-3: #6f7b8c;
+  --ink-3: #808c9d;
   --accent: #6ea6e6;
   --code-bg: #1d2430;
   --hover: #1b212b;
@@ -587,6 +587,13 @@ button {
   .seg {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  /* exactly three options (e.g. All / coarse / fine) → one row instead of a 2 + 1 orphan */
+  .seg:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sort-ctl {
     width: 100%;
   }
   .seg__btn {
@@ -1400,13 +1407,6 @@ path.line {
 .chip {
   font-size: 11px;
   border: 1px solid var(--hair);
-}
-.evt__h {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
-  font-size: 12px;
 }
 
 /* ─────────────── Command palette ─────────────── */
@@ -2297,7 +2297,7 @@ tr.is-focus td,
   --syn-bi: #6fd0d8;
   --syn-self: #d39bc0;
   --mark: rgba(255, 214, 102, 0.32);
-  --mark-cur: #c58f1a;
+  --mark-cur: #e8b04a;
   --code-surface: #11151c;
   --gutter: #171c25;
 }
@@ -2578,6 +2578,11 @@ tr.is-focus td,
   font-size: 10.5px;
   fill: var(--ink);
   font-family: var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 .sc-pt {
   stroke: var(--card);
@@ -3362,6 +3367,11 @@ button.outline-sym:hover code {
 .code-scroll mark.is-cur {
   background: var(--mark-cur);
   outline: 1px solid var(--ink);
+  /* syntax-token colours fail on the solid current-match fill (esp. dark); use one ink that passes */
+  color: #111827;
+}
+.code-scroll mark.is-cur .tk {
+  color: inherit;
 }
 @media (max-width: 900px) {
   .code-layout {
@@ -3386,4 +3396,146 @@ button.outline-sym:hover code {
   .cl {
     min-height: 18px;
   }
+}
+
+/* ═══════════════════════════ Phase 4 ═══════════════════════════ */
+
+/* Fixed-layout explorer tables: explicit numeric widths, the text column absorbs the rest,
+   long repo ids wrap instead of pushing the table past .table-wrap. */
+.data-table--niches,
+.data-table--pairs,
+.data-table--bundles {
+  table-layout: fixed;
+}
+.data-table--niches {
+  min-width: 760px;
+}
+.data-table--pairs {
+  min-width: 700px;
+}
+.data-table--bundles {
+  min-width: 900px;
+}
+.data-table col.c-scope {
+  width: 156px;
+}
+.data-table col.c-num {
+  width: 78px;
+}
+.data-table col.c-params {
+  width: 88px;
+}
+.data-table col.c-slice {
+  width: 148px;
+}
+.data-table col.c-rank {
+  width: 58px;
+}
+.data-table col.c-mod {
+  width: 82px;
+}
+.data-table col.c-fit {
+  width: 152px;
+}
+.data-table col.c-flags {
+  width: 150px;
+}
+.data-table col.c-src {
+  width: 136px;
+}
+.data-table--niches td,
+.data-table--pairs td,
+.data-table--bundles td {
+  overflow-wrap: anywhere;
+}
+.data-table--niches .niche-label,
+.data-table--bundles .bundle-repo,
+.data-table--pairs .pair-cell {
+  min-width: 0;
+}
+.niche-label code,
+.pair-cell .small {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.data-table--bundles .flags-cell {
+  white-space: normal;
+}
+.data-table--bundles .flag-chip {
+  margin-bottom: 2px;
+}
+.sort-ctl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--ink-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.toggle-pill--code {
+  border-style: solid;
+}
+.toggle-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Mobile alluvial: labels sit over crossing ribbons — soften unhovered ribbons, back each label. */
+.alluvial--narrow .ribbon {
+  fill-opacity: 0.34;
+}
+.alluvial--narrow .ribbon.has-hover.is-lit {
+  fill-opacity: 0.85;
+}
+.alluvial--narrow .ribbon.is-dim {
+  fill-opacity: 0.08;
+}
+.node-label-bg {
+  fill: var(--card);
+  fill-opacity: 0.86;
+  stroke: var(--hair);
+  stroke-width: 0.75;
+  pointer-events: none;
+}
+.alluvial--narrow .halo,
+.alluvial--narrow .halo tspan {
+  stroke-width: 2px;
+}
+@media (max-width: 560px) {
+  .data-table col.c-scope {
+    width: 144px;
+  }
+  .data-table col.c-num {
+    width: 64px;
+  }
+  .data-table col.c-params {
+    width: 72px;
+  }
+  .data-table col.c-slice {
+    width: 124px;
+  }
+  .data-table col.c-rank {
+    width: 46px;
+  }
+  .data-table col.c-mod {
+    width: 66px;
+  }
+  .data-table col.c-fit {
+    width: 134px;
+  }
+  .data-table col.c-flags {
+    width: 118px;
+  }
+  .data-table col.c-src {
+    width: 124px;
+  }
+}
+
+/* `.small` (12px) on a <code> used to *enlarge* it past the 0.86em code default. */
+code.small {
+  font-size: 10.5px;
+}
+:root[data-theme="dark"] .alluvial--narrow .ribbon:not(.has-hover) {
+  fill-opacity: 0.42;
 }

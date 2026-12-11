@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from "lucide-react";
-import { fmtInt, fmtParams, fmtScore } from "../../lib/format";
+import { fmt3, fmtInt, fmtParams, fmtScore } from "../../lib/format";
 import { nicheKey, paddedDomain } from "../../lib/keys";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
 import type { Niche, NicheScope, NichesFile } from "../../types/corpus";
@@ -314,6 +314,16 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
         ) : (
           <div className="table-wrap">
             <table className="data-table data-table--niches" data-testid="niche-table">
+              <colgroup>
+                <col className="c-scope" />
+                <col />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-params" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Scope</th>
@@ -355,11 +365,20 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
                       </td>
                       <td className="r num">{fmtInt(n.size_lineages)}</td>
                       <td className="r num">{fmtInt(n.distinct_authors)}</td>
-                      <td className="r num">{fmtScore(n.mean_novelty_frac)}</td>
-                      <td className={`r num ${n.external_separation < 0 ? "hot" : ""}`} data-testid="niche-sep-cell">
-                        {fmtScore(n.external_separation)}
+                      <td className="r num" title={`mean_novelty_frac = ${fmtScore(n.mean_novelty_frac)}`}>
+                        {fmt3(n.mean_novelty_frac)}
                       </td>
-                      <td className="r num">{fmtScore(n.cohesion_mean_sim)}</td>
+                      <td
+                        className={`r num ${n.external_separation < 0 ? "hot" : ""}`}
+                        data-testid="niche-sep-cell"
+                        data-value={fmtScore(n.external_separation)}
+                        title={`external_separation = ${fmtScore(n.external_separation)}`}
+                      >
+                        {fmt3(n.external_separation)}
+                      </td>
+                      <td className="r num" title={`cohesion_mean_sim = ${fmtScore(n.cohesion_mean_sim)}`}>
+                        {fmt3(n.cohesion_mean_sim)}
+                      </td>
                       <td className="r num" data-testid="niche-params-cell">
                         {fmtParams(n.median_params)}
                       </td>

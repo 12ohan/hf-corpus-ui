@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CorpusSummary, ModalityFlow, ModalityScope } from "../../types/corpus";
 import { fmtInt, fmtPct, pctOf } from "../../lib/format";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
@@ -38,6 +38,7 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
   const [mode, setMode] = useState<Mode>("changed");
   const [hover, setHover] = useState<{ type: "flow"; key: string } | { type: "node"; side: "v1" | "v2"; scope: string } | null>(null);
   const [ref, w] = useMeasure<HTMLDivElement>();
+  const svgRef = useRef<SVGSVGElement>(null);
   const { tip, bind } = useTip();
   const { open } = useInspector();
 
@@ -55,6 +56,22 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
   }, [all]);
 
   const narrow = w < 640;
+  // Narrow layout puts labels inside the plot, over crossing ribbons: size a subtle card-coloured
+  // backdrop to each rendered label's real bbox so the text stays crisp without hiding the flows.
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !narrow) return;
+    svg.querySelectorAll<SVGGElement>("g.node-label-g").forEach((g) => {
+      const t = g.querySelector("text");
+      const r = g.querySelector<SVGRectElement>("rect.node-label-bg");
+      if (!t || !r) return;
+      const b = t.getBBox();
+      r.setAttribute("x", String(b.x - 3));
+      r.setAttribute("y", String(b.y - 1));
+      r.setAttribute("width", String(b.width + 6));
+      r.setAttribute("height", String(b.height + 2));
+    });
+  });
   const nodeW = 12;
   const padX = narrow ? 0 : 168;
   const xL = padX;
@@ -232,7 +249,14 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
     >
       <div ref={ref} className="chart" data-testid="alluvial-chart" data-mode={mode}>
         {w > 0 && (
-          <svg width={w} height={H} role="img" aria-label={`Modality flows v1 to v2, ${mode === "changed" ? "changed only" : "all flows"}`}>
+          <svg
+            ref={svgRef}
+            width={w}
+            height={H}
+            className={narrow ? "alluvial--narrow" : undefined}
+            role="img"
+            aria-label={`Modality flows v1 to v2, ${mode === "changed" ? "changed only" : "all flows"}`}
+          >
             <text className="axis-title" x={xL} y={9}>
               v1
             </text>
@@ -292,7 +316,10 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
               );
             })}
             {[...layout.L, ...layout.R].map((n) => (
-              <g key={`l-${n.side}-${n.scope}`}>{nodeLabel(n)}</g>
+              <g key={`l-${n.side}-${n.scope}`} className="node-label-g">
+                {narrow && <rect className="node-label-bg" rx={3} width={0} height={0} />}
+                {nodeLabel(n)}
+              </g>
             ))}
           </svg>
         )}

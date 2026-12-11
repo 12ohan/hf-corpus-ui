@@ -233,6 +233,15 @@ function Resonance({ d }: { d: MutualPairsFile }) {
         ) : (
           <div className="table-wrap">
             <table className="data-table data-table--pairs" data-testid="pair-table">
+              <colgroup>
+                <col className="c-slice" />
+                <col />
+                <col />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-rank" />
+                <col className="c-mod" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Slice</th>

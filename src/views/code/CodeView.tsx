@@ -345,7 +345,7 @@ function Inspector({ d }: { d: CodeSamplesFile }) {
         )}
       </aside>
       {current ? (
-        <FileMain c={current} />
+        <FileMain key={current.file_sha256} c={current} />
       ) : (
         <div className="code-main">
           <ErrorNote error={`No exported code sample has file_sha256 ${want ?? ""}. Pick one of the ${samples.length} files.`} />

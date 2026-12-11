@@ -122,7 +122,11 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       await page.getByTestId("niche-sort-dir").click();
       const minNiche = [...d.niches].sort((a, b) => a.external_separation - b.external_separation)[0];
       await expect(page.getByTestId("niche-row").first()).toHaveAttribute("data-niche", nKey(minNiche));
-      await expect(page.getByTestId("niche-row").first().getByTestId("niche-sep-cell")).toHaveText(String(minNiche.external_separation));
+      // Table shows 3 decimals; the exact JSON value stays in the tooltip/data attribute and the dossier.
+      const minCell = page.getByTestId("niche-row").first().getByTestId("niche-sep-cell");
+      await expect(minCell).toHaveText(minNiche.external_separation.toFixed(3));
+      await expect(minCell).toHaveAttribute("data-value", String(minNiche.external_separation));
+      await expect(minCell).toHaveAttribute("title", `external_separation = ${minNiche.external_separation}`);
 
       // median_params === null renders as an em dash (focus jump reveals the row).
       const nullN = d.niches.find((n) => n.median_params === null)!;

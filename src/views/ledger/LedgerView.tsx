@@ -6,13 +6,22 @@ import { errataIds, isSuperseded, untaggedReadout } from "../../lib/ledger";
 import { useHashParam } from "../../lib/router";
 import { STATUS_ORDER, statusVar } from "../../theme/tokens";
 import type { Observation, ObservationsFile } from "../../types/corpus";
-import { activate, Card, ErrorNote, InlineCode, Loading, StatusBadge, Tooltip, useMeasure, useTip } from "../../components/primitives";
+import { activate, Card, ErrorNote, InlineCode, Loading, Segmented, StatusBadge, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { StatusTransition } from "../../components/dossiers/ObservationDossier";
 import { useInspector } from "../../state/inspector";
 
 const UNTAGGED = "untagged_legacy";
 const SUPERSEDED = "superseded";
 const effKey = (o: Observation) => o.effective_verification_status ?? UNTAGGED;
+
+type SortMode = "ledger" | "errata";
+/** Errata-first rank: refuted → contested → provisional → superseded → everything else. */
+const ERRATA_RANK: readonly string[] = ["refuted", "contested", "provisional"];
+function errataRank(o: Observation): number {
+  const i = ERRATA_RANK.indexOf(effKey(o));
+  if (i >= 0) return i;
+  return isSuperseded(o) ? ERRATA_RANK.length : ERRATA_RANK.length + 1;
+}
 
 function StatusStrip({ d, selected, onToggle }: { d: ObservationsFile; selected: Set<string>; onToggle: (s: string) => void }) {
   const [ref, w] = useMeasure<HTMLDivElement>();
@@ -148,6 +157,9 @@ function LedgerRow({ o, focused }: { o: Observation; focused: boolean }) {
       id={`obs-${o.obs_id}`}
       data-testid="ledger-row"
       data-obs={o.obs_id}
+      data-eff={effKey(o)}
+      data-superseded={isSuperseded(o) ? "1" : "0"}
+      data-line={o.line_no}
       aria-label={o.title}
       {...activate(() => open({ kind: "observation", item: o }))}
     >
@@ -209,6 +221,7 @@ function Ledger({ d }: { d: ObservationsFile }) {
   const [unit, setUnit] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [q, setQ] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("ledger");
 
   const obs = d.observations;
   const errata = useMemo(() => errataIds(d), [d]);
@@ -238,6 +251,10 @@ function Ledger({ d }: { d: ObservationsFile }) {
       return true;
     });
   }, [obs, errata, errataOnly, statuses, claim, unit, reviewer, q]);
+  const sorted = useMemo(
+    () => (sortMode === "ledger" ? filtered : [...filtered].sort((a, b) => errataRank(a) - errataRank(b) || b.line_no - a.line_no)),
+    [filtered, sortMode],
+  );
 
   const reset = () => {
     setStatuses(new Set());
@@ -246,8 +263,9 @@ function Ledger({ d }: { d: ObservationsFile }) {
     setUnit("");
     setReviewer("");
     setQ("");
+    setSortMode("ledger");
   };
-  const active = statuses.size > 0 || errataOnly || claim || unit || reviewer || q;
+  const active = statuses.size > 0 || errataOnly || claim || unit || reviewer || q || sortMode !== "ledger";
   const toggle = (s: string) =>
     setStatuses((prev) => {
       const n = new Set(prev);
@@ -300,6 +318,7 @@ function Ledger({ d }: { d: ObservationsFile }) {
           <Search size={14} aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search id, title, summary, repo…" aria-label="Search observations" data-testid="ledger-search" />
         </label>
+
         {active && (
           <button type="button" className="reset-btn" onClick={reset} data-testid="ledger-reset">
             <X size={12} aria-hidden /> Reset
@@ -315,10 +334,26 @@ function Ledger({ d }: { d: ObservationsFile }) {
           </span>
         }
         unit="observations"
+        actions={
+          <div className="sort-ctl">
+            <span className="select__l">Sort</span>
+            <Segmented<SortMode>
+              label="Sort observations"
+              value={sortMode}
+              onChange={setSortMode}
+              testId="ledger-sort"
+              options={[
+                { value: "ledger", label: "Ledger order" },
+                { value: "errata", label: "Errata & newest first" },
+              ]}
+            />
+          </div>
+        }
         footnote={
           <>
             Each row shows original → effective status. <StatusBadge status={SUPERSEDED} /> marks observations with at least one{" "}
-            <code>supersession</code> event. The errata filter is the union of contested/refuted observations and observations
+            <code>supersession</code> event. <b>Errata &amp; newest first</b> orders refuted → contested → provisional → superseded →
+            the rest, newest ledger line first within each group. The errata filter is the union of contested/refuted observations and observations
             authored by, or targeted by events from, an errata reviewer.
           </>
         }
@@ -327,7 +362,7 @@ function Ledger({ d }: { d: ObservationsFile }) {
           <p className="muted">No observations match these filters.</p>
         ) : (
           <div className="ledger-list">
-            {filtered.map((o) => (
+            {sorted.map((o) => (
               <LedgerRow key={o.obs_id} o={o} focused={focus === o.obs_id} />
             ))}
           </div>

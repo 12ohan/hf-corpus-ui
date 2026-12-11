@@ -141,6 +141,7 @@ export function RepoRefs({ repos, testId }: { repos: string[]; testId?: string }
                 className="xlink xlink--bundle"
                 onClick={() => push({ kind: "bundle", item: b })}
                 data-testid="xlink-bundle"
+                data-bundle={b.observed_bundle_id}
               >
                 <Boxes size={11} aria-hidden /> Bundle
               </button>

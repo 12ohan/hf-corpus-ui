@@ -100,9 +100,6 @@ export function Scatter({
           {zeroInside && (
             <g className="sc-zero">
               <line x1={m.l} x2={W - m.r} y1={sy(0)} y2={sy(0)} data-testid="scatter-zero" data-y={sy(0)} />
-              <text x={W - m.r - 2} y={sy(0) - 4} textAnchor="end" className="sc-zero__l">
-                {zeroLabel}
-              </text>
             </g>
           )}
           <g className="sc-pts">
@@ -124,6 +121,11 @@ export function Scatter({
               />
             ))}
           </g>
+          {zeroInside && (
+            <text x={W - m.r - 2} y={sy(0) - 4} textAnchor="end" className="sc-zero__l">
+              {zeroLabel}
+            </text>
+          )}
           {flagged.length > 0 && (
             <g className="sc-flag" aria-hidden>
               {flagged.map((d) => (

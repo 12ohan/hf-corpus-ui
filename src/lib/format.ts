@@ -76,3 +76,8 @@ export function fmtScore(n: number): string {
 export function utf8Bytes(s: string): number {
   return new TextEncoder().encode(s).length;
 }
+
+/** Compact 3-decimal table display; callers keep the exact value (fmtScore) in a tooltip. */
+export function fmt3(n: number): string {
+  return n.toFixed(3);
+}

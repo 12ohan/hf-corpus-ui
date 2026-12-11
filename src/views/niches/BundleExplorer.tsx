@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { FileCode2, Search, X } from "lucide-react";
 import { fmtInt, fmtPct, fmtScore, pctOf } from "../../lib/format";
 import { paddedDomain } from "../../lib/keys";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
@@ -68,6 +68,7 @@ export function BundleExplorer({
   const [scopes, setScopes] = useState<Set<string>>(new Set());
   const [fit, setFit] = useState("");
   const [flags, setFlags] = useState<Set<FlagKey>>(new Set());
+  const [hasCode, setHasCode] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("max_likes");
   const [yMode, setYMode] = useState<YMode>("novelty");
@@ -98,18 +99,20 @@ export function BundleExplorer({
       if (scopes.size && !scopes.has(b.v2_modality_scope)) return false;
       if (fit && b.fit_status !== fit) return false;
       for (const f of flags) if (!b[f]) return false;
+      if (hasCode && !codeBySha.has(b.primary_file_sha256)) return false;
       if (!terms.length) return true;
       const hay = `${b.representative_repo_id} ${b.representative_author} ${b.model_type ?? ""} ${b.pipeline_tag ?? ""} ${b.added_classes.join(" ")} ${b.rare_config_keys.join(" ")} ${b.nearest_baseline_file} ${b.observed_bundle_id}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
     return sortBundles(rows, sort);
-  }, [bundles, scopes, fit, flags, q, sort]);
+  }, [bundles, scopes, fit, flags, hasCode, codeBySha, q, sort]);
   const matchIds = useMemo(() => new Set(filtered.map((b) => b.observed_bundle_id)), [filtered]);
-  const active = scopes.size > 0 || fit !== "" || flags.size > 0 || q !== "";
+  const active = scopes.size > 0 || fit !== "" || flags.size > 0 || hasCode || q !== "";
   const reset = () => {
     setScopes(new Set());
     setFit("");
     setFlags(new Set());
+    setHasCode(false);
     setQ("");
   };
 
@@ -240,6 +243,18 @@ export function BundleExplorer({
               <code>{f}</code> <span className="num">{fmtInt(count((b) => b[f]))}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className={`toggle-pill toggle-pill--code ${hasCode ? "is-on" : ""}`}
+            aria-pressed={hasCode}
+            onClick={() => setHasCode((v) => !v)}
+            disabled={!code}
+            title="Derived, not a bundles.json field: primary_file_sha256 is one of the exported code files (linked into the Code Inspector)"
+            data-testid="bundle-flag"
+            data-flag="has_source_code"
+          >
+            <FileCode2 size={12} aria-hidden /> <code>has_source_code</code> <span className="num">{fmtInt(withCode)}</span>
+          </button>
         </div>
         <label className="select">
           <span className="select__l">fit_status</span>
@@ -344,6 +359,16 @@ export function BundleExplorer({
         ) : (
           <div className="table-wrap">
             <table className="data-table data-table--bundles" data-testid="bundle-table">
+              <colgroup>
+                <col />
+                <col className="c-scope" />
+                <col className="c-fit" />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-num" />
+                <col className="c-flags" />
+                <col className="c-src" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Representative repo</th>
