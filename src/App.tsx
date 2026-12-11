@@ -22,12 +22,12 @@ import { InspectorDrawer } from "./components/Inspector";
 import { Loading } from "./components/primitives";
 import Overview from "./views/Overview";
 
-const Previews = {
+const Views = {
   mechanisms: lazy(() => import("./views/mechanisms/MechanismsView")),
   ledger: lazy(() => import("./views/ledger/LedgerView")),
-  niches: lazy(() => import("./views/previews/NichesPreview")),
-  resonance: lazy(() => import("./views/previews/ResonancePreview")),
-  code: lazy(() => import("./views/previews/CodePreview")),
+  niches: lazy(() => import("./views/niches/NichesView")),
+  resonance: lazy(() => import("./views/resonance/ResonanceView")),
+  code: lazy(() => import("./views/code/CodeView")),
 } as const;
 
 const ICONS: Record<ViewId, typeof Gauge> = {
@@ -103,7 +103,7 @@ function Shell() {
   }, [route]);
 
   const view = VIEWS.find((v) => v.id === route) ?? VIEWS[0];
-  const PreviewView = route === "overview" ? null : Previews[route];
+  const LazyView = route === "overview" ? null : Views[route];
 
   return (
     <div className="app">
@@ -190,9 +190,9 @@ function Shell() {
         {route === "overview" ? (
           <Overview />
         ) : (
-          PreviewView && (
+          LazyView && (
             <Suspense fallback={<Loading label={view.short} />}>
-              <PreviewView />
+              <LazyView />
             </Suspense>
           )
         )}

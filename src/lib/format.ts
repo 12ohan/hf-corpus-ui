@@ -55,3 +55,24 @@ export function splitBackticks(s: string): { text: string; code: boolean }[] {
 export function humanize(id: string): string {
   return id.replace(/_/g, " ");
 }
+
+/** Parameter counts: 2.07B / 684.49B / 350.1M; `null` → "—". */
+export function fmtParams(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e12) return `${(n / 1e12).toFixed(2)}T`;
+  if (a >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (a >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return fmtInt(n);
+}
+
+/** Exact JSON value of a score (no rounding, no invented precision). */
+export function fmtScore(n: number): string {
+  return String(n);
+}
+
+/** UTF-8 byte length of a string (for honest truncation readouts). */
+export function utf8Bytes(s: string): number {
+  return new TextEncoder().encode(s).length;
+}

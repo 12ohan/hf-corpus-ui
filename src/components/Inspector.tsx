@@ -1,42 +1,63 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, ExternalLink, FileCode2, X } from "lucide-react";
+import { ArrowLeft, Boxes, ExternalLink, FileCode2, X } from "lucide-react";
 import { itemLabel, useInspector, type InspectorItem } from "../state/inspector";
 import { fmtInt, fmtPct, fmtRatio, humanize, pctOf } from "../lib/format";
-import { navigate, type ViewId } from "../lib/router";
-import type { Bundle } from "../types/corpus";
+import { goToCode, navigate, type ViewId } from "../lib/router";
+import { nicheKey } from "../lib/keys";
+import { peek } from "../data/client";
+import type { CodeSample } from "../types/corpus";
 import { InlineCode, ModalityChip, UnitPill } from "./primitives";
 import { Chips, KV, Section, useRepoIndex } from "./dossiers/shared";
 import { MechanismDossier } from "./dossiers/MechanismDossier";
 import { ObservationDossier } from "./dossiers/ObservationDossier";
+import { NicheDossier } from "./dossiers/NicheDossier";
+import { BundleDossier } from "./dossiers/BundleDossier";
+import { PairPanel } from "../views/resonance/PairPanel";
 
-function BundleCodeLink({ b }: { b: Bundle }) {
+function CodeSampleActions({ c }: { c: CodeSample }) {
   const idx = useRepoIndex();
-  const { push } = useInspector();
-  const c = idx.codeBySha.get(b.primary_file_sha256);
-  if (!idx.ready) return <span className="muted small">checking code samples…</span>;
-  if (!c) return <span className="muted small">Primary file not in the 45 exported code samples.</span>;
+  const { push, close } = useInspector();
+  const b = idx.bundlesById.get(c.bundle_id);
   return (
-    <button type="button" className="xlink xlink--code" onClick={() => push({ kind: "code_sample", item: c })} data-testid="xlink-code">
-      <FileCode2 size={11} aria-hidden /> View source code · {c.canonical_rfilename}
-    </button>
+    <div className="repo-ref">
+      <button
+        type="button"
+        className="code-btn"
+        onClick={() => {
+          close();
+          goToCode(c.file_sha256);
+        }}
+        data-testid="view-source"
+        data-sha={c.file_sha256}
+      >
+        <FileCode2 size={12} aria-hidden /> View Source Code
+      </button>
+      {b && (
+        <button type="button" className="xlink xlink--bundle" onClick={() => push({ kind: "bundle", item: b })} data-testid="xlink-bundle">
+          <Boxes size={11} aria-hidden /> Bundle
+        </button>
+      )}
+    </div>
   );
 }
 
 /** Where "Open in tab" jumps for entity kinds. */
-function tabTarget(it: InspectorItem): { view: ViewId; focus?: string } | null {
+function tabTarget(it: InspectorItem): { view: ViewId; params?: Record<string, string> } | null {
   switch (it.kind) {
     case "mechanism":
-      return { view: "mechanisms", focus: it.item.mechanism_id };
+      return { view: "mechanisms", params: { focus: it.item.mechanism_id } };
     case "observation":
-      return { view: "ledger", focus: it.item.obs_id };
+      return { view: "ledger", params: { focus: it.item.obs_id } };
     case "bundle":
-      return { view: "niches", focus: it.item.observed_bundle_id };
+      return { view: "niches", params: { tab: "bundles", focus: it.item.observed_bundle_id } };
     case "niche":
-      return { view: "niches" };
-    case "pair":
-      return { view: "resonance" };
+      return { view: "niches", params: { tab: "niches", focus: nicheKey(it.item) } };
+    case "pair": {
+      const i = peek("mutual_pairs")?.pairs.indexOf(it.item) ?? -1;
+      return { view: "resonance", params: i >= 0 ? { focus: String(i) } : undefined };
+    }
     case "code_sample":
-      return { view: "code", focus: it.item.file_sha256 };
+      return { view: "code", params: { sha: it.item.file_sha256 } };
     default:
       return null;
   }
@@ -261,68 +282,23 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
       return {
         kicker: `${x.niche_scope} · ${x.resolution} · niche ${x.niche_id}`,
         title: <InlineCode text={x.auto_label} />,
-        unit: "lineages · bundles",
-        body: (
-          <>
-            <KV
-              rows={[
-                ["Lineages", n(x.size_lineages)],
-                ["Bundles", n(x.size_bundles)],
-                ["Repos", n(x.size_repos)],
-                ["Distinct authors", n(x.distinct_authors)],
-                ["Cohesion (mean sim)", <span className="num">{x.cohesion_mean_sim}</span>],
-                ["External separation", <span className="num">{x.external_separation}</span>],
-                ["Mean novelty frac", <span className="num">{x.mean_novelty_frac}</span>],
-                ["Medoid repo", <code>{x.medoid_repo_id}</code>],
-              ]}
-            />
-            <Section title="Top classes">
-              <Chips items={x.top_classes} />
-            </Section>
-            <Section title="Exemplar repos">
-              <Chips items={x.exemplar_repos} />
-            </Section>
-          </>
-        ),
+        unit: "niche · lineages · bundles",
+        body: <NicheDossier n={x} />,
       };
     }
     case "bundle": {
       const b = item.item;
       return {
-        kicker: "clean_arch bundle (curated slice)",
+        kicker: "clean_arch bundle · curated slice",
         title: <code>{b.representative_repo_id}</code>,
         unit: "bundle",
-        body: (
-          <>
-            <div className="insp-badges">
-              <ModalityChip scope={b.v2_modality_scope} />
-              <code className="chip">{b.fit_status}</code>
-              {b.modality_changed && <code className="chip">v1: {b.v1_modality_scope}</code>}
-            </div>
-            <KV
-              rows={[
-                ["model_type", <code>{b.model_type ?? "—"}</code>],
-                ["Repos", n(b.repo_count)],
-                ["Max likes", n(b.max_likes)],
-                ["Nearest baseline", <code>{b.nearest_baseline_file}</code>],
-                ["Min baseline similarity", <span className="num">{b.min_baseline_similarity}</span>],
-                ["AST novelty frac", <span className="num">{b.ast_novelty_frac}</span>],
-                ["Code truncated", b.is_code_truncated ? "yes" : "no"],
-                ["Custom kernel", b.has_custom_kernel ? "yes" : "no"],
-              ]}
-            />
-            <Section title="Source">
-              <BundleCodeLink b={b} />
-            </Section>
-            <Section title="Added classes">
-              <Chips items={b.added_classes} />
-            </Section>
-          </>
-        ),
+        body: <BundleDossier b={b} />,
       };
     }
     case "pair": {
       const x = item.item;
+      const file = peek("mutual_pairs");
+      const i = file ? file.pairs.indexOf(x) : -1;
       return {
         kicker: `Component mutual pair · ${x.scope_role_slice}`,
         title: (
@@ -332,16 +308,14 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
         ),
         unit: "pair",
         body: (
-          <KV
-            rows={[
-              ["Source", <code>{x.src_example_repo_id}</code>],
-              ["Target", <code>{x.dst_example_repo_id}</code>],
-              ["Similarity", <span className="num">{x.sim}</span>],
-              ["Evidence overlap", <span className="num">{x.evidence_overlap}</span>],
-              ["Mutual rank", n(x.mutual_rank)],
-              ["Cross-modality", x.is_cross_modality ? "yes" : "no"],
-            ]}
-          />
+          <>
+            {file && (
+              <p className="muted small num">
+                One of {fmtInt(file.exported_count)} exported / {fmtInt(file.total_component_mutual_pairs)} component mutual pairs.
+              </p>
+            )}
+            <PairPanel p={x} index={i >= 0 ? i : null} mode="pinned" inDrawer />
+          </>
         ),
       };
     }
@@ -356,9 +330,11 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
             <div className="insp-badges">
               <ModalityChip scope={c.modality} />
             </div>
+            <CodeSampleActions c={c} />
             <KV
               rows={[
                 ["LOC", n(c.loc)],
+                ["Bytes", n(c.bytes)],
                 ["Nearest baseline", <code>{c.nearest_baseline_file}</code>],
                 ["Baseline similarity", <span className="num">{c.baseline_similarity}</span>],
                 ["Added classes", n(c.added_classes.length)],
@@ -432,7 +408,7 @@ export function InspectorDrawer() {
                 data-testid="inspector-open-tab"
                 onClick={() => {
                   close();
-                  navigate(tab.view, tab.focus ? { focus: tab.focus } : undefined);
+                  navigate(tab.view, tab.params);
                 }}
               >
                 <ExternalLink size={13} aria-hidden /> Open in tab

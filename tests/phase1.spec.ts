@@ -281,14 +281,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       expect(w.errors).toEqual([]);
     });
 
-    test("tabs 2–6 render lazy count previews with no overflow", async ({ page }) => {
+    test("tabs 2–6 render their lazy full views with no overflow", async ({ page }) => {
       const w = watch(page);
       await gotoOverview(page);
+      // Phase 2 built tabs 2–3; Phase 3 replaced the 4–6 count previews with full views (slice-vs-corpus figures).
+      const slice: Record<string, string> = { niches: "niches-slice", resonance: "pairs-slice", code: "code-slice" };
       for (const id of ["mechanisms", "ledger", "niches", "resonance", "code"]) {
         await page.goto(`/#/${id}`);
         await expect(page.getByTestId(`view-${id}`)).toBeVisible();
-        // Tabs 2–3 became full views in Phase 2; 4–6 are still count previews.
-        if (["niches", "resonance", "code"].includes(id)) await expect(page.getByTestId("preview-stat").first()).toBeVisible();
+        if (slice[id]) await expect(page.getByTestId(slice[id])).toBeVisible();
         await expect(page.getByTestId(`view-${id}`).getByTestId("unit-pill").first()).toBeVisible();
         await expectNoOverflow(page);
       }

@@ -90,3 +90,8 @@ export function useRoute(): ViewId {
   }, []);
   return route;
 }
+
+/** Jump to the Code Inspector with a file selected (`#/code?sha=<file_sha256>`). */
+export function goToCode(sha: string) {
+  navigate("code", { sha });
+}
