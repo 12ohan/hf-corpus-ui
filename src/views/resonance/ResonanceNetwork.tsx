@@ -4,6 +4,7 @@ import { fmtInt, fmtScore } from "../../lib/format";
 import { modalityVar } from "../../theme/tokens";
 import { ModalityChip, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
 import { arcPath, buildAuthors, chordPath, layoutRing, type AuthorInfo } from "./layout";
+import { PAIR_MODALITY_LABEL, pairModalityOf } from "../../lib/keys";
 
 export const HUB_MIN = 3;
 
@@ -24,7 +25,7 @@ function ChordTip({ p }: { p: MutualPair }) {
       </div>
       <div className="tt-row">
         <span>{p.scope_role_slice}</span>
-        <b>{p.is_cross_modality ? "cross-modality" : "same modality"}</b>
+        <b data-testid="chord-tip-modality">{PAIR_MODALITY_LABEL[pairModalityOf(p)]}</b>
       </div>
     </>
   );

@@ -4,9 +4,12 @@ import { fmtDateTime, humanize } from "../../lib/format";
 import { statusFamily } from "../../theme/tokens";
 import type { Mechanism } from "../../types/corpus";
 import { InlineCode, StatusBadge } from "../primitives";
-import { Chips, JsonView, KV, List, MechLink, ObsLink, RepoRefs, Section, ShaChip, TextList } from "./shared";
+import { useInspector } from "../../state/inspector";
+import { Chips, JsonView, KV, List, MechLink, ObsLink, RepoLinks, RepoRefs, Section, ShaChip, TextList, useRepoIndex } from "./shared";
 
 export function MechanismDossier({ m }: { m: Mechanism }) {
+  const idx = useRepoIndex();
+  const { push } = useInspector();
   const mechs = useCorpusFile("mechanisms");
   const obs = useCorpusFile("observations");
   const byId = new Map(mechs.status === "ready" ? mechs.data.mechanisms.map((x) => [x.mechanism_id, x] as const) : []);
@@ -58,8 +61,14 @@ export function MechanismDossier({ m }: { m: Mechanism }) {
         <List
           items={m.learned_parameter_observations.map((p, i) => (
             <div key={i} className="lpo">
-              <div className="lpo__h">
+              <div className="lpo__h" data-testid="lpo-repo" data-repo={p.repo_id}>
                 <code>{p.repo_id}</code>
+                <RepoLinks
+                  repo={p.repo_id}
+                  idx={idx}
+                  onBundle={(b) => push({ kind: "bundle", item: b })}
+                  onCode={(c) => push({ kind: "code_sample", item: c })}
+                />
                 {p.pinned_sha && <ShaChip label="pinned_sha" sha={p.pinned_sha} />}
                 {p.weights_sha256 && <ShaChip label="weights_sha256" sha={p.weights_sha256} />}
               </div>
@@ -148,8 +157,8 @@ export function MechanismDossier({ m }: { m: Mechanism }) {
       </Section>
       <Section title="Verified repo examples" count={new Set(m.verified_repo_examples).size} testId="mech-repos">
         <p className="small muted">
-          Repos present in the curated <code>bundles</code> / <code>code_samples</code> slices become cross-links; others are
-          Hub-only references.
+          Repos present in the curated <code>bundles</code> / <code>code_samples</code> slices become cross-links; <code>corpus/</code>{" "}
+          paths are marked as corpus artifacts, and other repos as not in the curated slice.
         </p>
         <RepoRefs repos={m.verified_repo_examples} />
       </Section>

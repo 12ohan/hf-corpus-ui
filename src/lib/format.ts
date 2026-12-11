@@ -81,3 +81,8 @@ export function utf8Bytes(s: string): number {
 export function fmt3(n: number): string {
   return n.toFixed(3);
 }
+
+/** Percent with exactly two decimals (`89.23%`), for derived ratios that should read uniformly. */
+export function fmtPct2(n: number): string {
+  return `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { CorpusSummary } from "../../types/corpus";
-import { fmtCompact, fmtInt, fmtPct, pctOf, plain } from "../../lib/format";
+import { fmtCompact, fmtInt, fmtPct, fmtPct2, plain } from "../../lib/format";
+import { funnelTransitions, nestedSummary, type FunnelTransition } from "../../lib/funnel";
 import { activate, Card, InlineCode, Segmented, SvgInlineCode, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { decadeDomain, linear, log10Scale, niceTicks, superscript } from "./scales";
@@ -14,6 +15,8 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
   const { open } = useInspector();
   const stages = s.funnel;
   const hub = stages[0].repos;
+  const transitions = useMemo(() => funnelTransitions(s), [s]);
+  const nonNested = transitions.filter((t): t is FunnelTransition => !!t && !t.nested);
   const narrow = w < 760;
 
   const labelW = narrow ? 0 : Math.min(280, Math.round(w * 0.32));
@@ -56,8 +59,19 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
       }
       footnote={
         <>
-          Bars show repos at each stage; right column gives % of the full Hub (from JSON) and step retention
-          (stage ÷ previous stage, derived).{" "}
+          Bars show repos at each stage; right column gives % of the full Hub (from JSON). Step retention (stage ÷
+          previous stage, derived, 2 decimals) is shown only where the stage is a subset of the previous one (
+          <span className="num" data-testid="funnel-nested-list">{nestedSummary(transitions)}</span>). The other steps are{" "}
+          <b>non-nested</b>, so their ratio is not a retention rate:{" "}
+          {nonNested.map((t, i) => (
+            <span key={t.to} data-testid="funnel-nonnested-note">
+              {i > 0 && " "}
+              <span className="num">
+                {t.from}→{t.to}
+              </span>{" "}
+              <InlineCode text={t.reason ?? ""} />
+            </span>
+          ))}{" "}
           {scale === "log" ? (
             <>
               Log axis spans 10{superscript(Math.log10(ld0))}–10{superscript(Math.log10(ld1))}; bar length is not
@@ -87,15 +101,17 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
               const barY = narrow ? y + 18 : y + 10;
               const barH = narrow ? 14 : 20;
               const bw = Math.max(2, sx(st.repos) - x0);
-              const retention = prev ? pctOf(st.repos, prev.repos) : null;
+              const tr = transitions[i];
+              const retention = tr?.retention ?? null;
               const ord = i / (stages.length - 1);
               return (
                 <g
                   key={st.stage}
                   className="mark-row"
                   data-testid="funnel-row"
-                  aria-label={`${plain(st.stage)}: ${fmtInt(st.repos)} repos, ${fmtPct(st.pct_of_hub)} of Hub`}
-                  {...activate(() => open({ kind: "funnel_stage", stage: st, index: i, prev, hub }))}
+                  data-nested={tr ? (tr.nested ? "1" : "0") : undefined}
+                  aria-label={`${plain(st.stage)}: ${fmtInt(st.repos)} repos, ${fmtPct(st.pct_of_hub)} of Hub${tr && !tr.nested ? ", not nested in previous stage" : ""}`}
+                  {...activate(() => open({ kind: "funnel_stage", stage: st, index: i, prev, hub, transition: tr }))}
                   {...bind(() => (
                     <div>
                       <div className="tt-title">
@@ -109,12 +125,7 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
                         <span>% of Hub</span>
                         <b className="num">{fmtPct(st.pct_of_hub)}</b>
                       </div>
-                      {retention !== null && (
-                        <div className="tt-row">
-                          <span>step retention</span>
-                          <b className="num">{fmtPct(retention)}</b>
-                        </div>
-                      )}
+                      {tr && <TransitionRows tr={tr} />}
                       <div className="tt-note">
                         <InlineCode text={st.note} />
                       </div>
@@ -146,7 +157,11 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
                     <text className="row-meta" x={0} y={y + 48}>
                       <tspan className="num strong">{fmtInt(st.repos)}</tspan>
                       <tspan className="num"> · {fmtPct(st.pct_of_hub)} of Hub</tspan>
-                      {retention !== null && <tspan className="num muted-t"> · step {fmtPct(retention)}</tspan>}
+                      {tr && (
+                        <tspan className="num muted-t" data-testid="funnel-step">
+                          {retention !== null ? ` · step ↓${fmtPct2(retention)}` : " · non-nested"}
+                        </tspan>
+                      )}
                     </text>
                   ) : (
                     <>
@@ -155,7 +170,11 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
                       </text>
                       <text className="row-meta num" x={x1 + 10} y={barY + 22}>
                         {fmtPct(st.pct_of_hub)}
-                        {retention !== null && <tspan className="muted-t"> · ↓{fmtPct(retention, 1)}</tspan>}
+                        {tr && (
+                          <tspan className="muted-t" data-testid="funnel-step">
+                            {retention !== null ? ` · ↓${fmtPct2(retention)}` : " · non-nested"}
+                          </tspan>
+                        )}
                       </text>
                     </>
                   )}
@@ -167,5 +186,23 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
       </div>
       <Tooltip tip={tip} />
     </Card>
+  );
+}
+
+/** Tooltip / inspector rows for a transition: real retention when nested, an explicit dash when not. */
+export function TransitionRows({ tr }: { tr: FunnelTransition }): ReactNode {
+  return (
+    <>
+      <div className="tt-row">
+        <span>step retention</span>
+        <b className="num" data-testid="funnel-tt-retention">
+          {tr.retention !== null ? fmtPct2(tr.retention) : "— (non-nested)"}
+        </b>
+      </div>
+      <div className="tt-row">
+        <span>dropped vs previous</span>
+        <b className="num">{tr.dropped !== null ? fmtInt(tr.dropped) : "— (non-nested)"}</b>
+      </div>
+    </>
   );
 }

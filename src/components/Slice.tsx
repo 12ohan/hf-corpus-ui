@@ -8,29 +8,38 @@ export function SliceFigure({
   unit,
   totalLabel,
   testId,
+  pendingLabel = "corpus total loading…",
 }: {
   exported: number;
-  total: number;
+  /** Corpus total; `null` while it loads (or if its file failed) — never substitute the exported count. */
+  total: number | null;
   unit: string;
   totalLabel: ReactNode;
   testId: string;
+  /** Shown instead of the share while `total` is null. */
+  pendingLabel?: string;
 }) {
-  const pct = pctOf(exported, total);
+  const pct = total === null ? null : pctOf(exported, total);
   return (
-    <div className="slice" data-testid={testId}>
+    <div className="slice" data-testid={testId} data-state={total === null ? "pending" : "ready"}>
       <div className="slice__fig">
         <span className="slice__v num" data-testid={`${testId}-exported`}>
           {fmtInt(exported)}
         </span>
         <span className="slice__of">
-          of <span className="num" data-testid={`${testId}-total`}>{fmtInt(total)}</span> {unit}
+          of{" "}
+          <span className="num" data-testid={`${testId}-total`}>
+            {total === null ? "…" : fmtInt(total)}
+          </span>{" "}
+          {unit}
         </span>
       </div>
       <div className="slice__track" aria-hidden>
-        <span className="slice__fill" style={{ width: `${Math.max(pct, 0.6)}%` }} />
+        {pct !== null && <span className="slice__fill" style={{ width: `${Math.max(pct, 0.6)}%` }} />}
       </div>
       <div className="slice__l">
-        <span className="num">{fmtPct(pct, 2)}</span> exported · {totalLabel}
+        {pct === null ? <span className="muted">{pendingLabel}</span> : <span className="num">{fmtPct(pct, 2)}</span>} exported ·{" "}
+        {totalLabel}
       </div>
     </div>
   );

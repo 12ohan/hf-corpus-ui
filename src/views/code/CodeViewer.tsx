@@ -174,6 +174,11 @@ export const CodeViewer = forwardRef<CodeViewerHandle, { source: string; fileKey
               />
             );
           })}
+          {truncated && (
+            <div className="code-cut" data-testid="code-cut" role="note">
+              preview ends here · the rest of the file is not in the export
+            </div>
+          )}
         </div>
       </div>
     </div>

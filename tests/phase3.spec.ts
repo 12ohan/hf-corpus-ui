@@ -410,11 +410,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       await expect(page.getByTestId("code-sha")).toHaveText(s.file_sha256);
       const trunc = page.getByTestId("code-trunc");
       await expect(trunc).toHaveAttribute("data-truncated", "1");
-      const previewBytes = new TextEncoder().encode(s.source_text).length;
+      // The export's UI trailer is not source: bytes/lines are measured without it (Round 2 fix).
+      const MARKER = "\n# ... [truncated for static UI preview] ...\n";
+      const shown = s.source_text.endsWith(MARKER) ? s.source_text.slice(0, -MARKER.length) : s.source_text;
+      const body = shown.endsWith("\n") ? shown.slice(0, -1) : shown;
+      const previewBytes = new TextEncoder().encode(shown).length;
       await expect(trunc).toContainText(`${fmt(previewBytes)} of ${fmt(s.bytes)} bytes`);
       await expect(trunc).toContainText(fmt(s.loc));
-      await expect(trunc).toContainText(`first ${fmt(s.source_text.split("\n").length)} lines`);
-      await expect(page.getByTestId("code-viewer")).toHaveAttribute("data-lines", String(s.source_text.split("\n").length));
+      await expect(trunc).toContainText(`first ${fmt(body.split("\n").length)} lines`);
+      await expect(page.getByTestId("code-viewer")).toHaveAttribute("data-lines", String(body.split("\n").length));
       await expect(page.getByTestId("code-imports").locator(".chip")).toHaveCount(s.imports.length);
 
       // Syntax highlighting.
@@ -444,7 +448,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
       // In-file search with count + prev/next.
       const needle = "self.";
-      const total = s.source_text.split("\n").reduce((a, l) => a + (l.toLowerCase().split(needle).length - 1), 0);
+      const total = body.split("\n").reduce((a, l) => a + (l.toLowerCase().split(needle).length - 1), 0);
       await page.getByTestId("code-search").fill(needle);
       await expect(page.getByTestId("code-search-count")).toHaveText(`1 / ${fmt(total)}`);
       await page.getByTestId("code-search-next").click();

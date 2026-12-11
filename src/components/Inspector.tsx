@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, Boxes, ExternalLink, FileCode2, X } from "lucide-react";
 import { itemLabel, useInspector, type InspectorItem } from "../state/inspector";
-import { fmtInt, fmtPct, fmtRatio, humanize, pctOf } from "../lib/format";
+import { fmtInt, fmtPct, fmtPct2, fmtRatio, humanize, pctOf } from "../lib/format";
 import { goToCode, navigate, type ViewId } from "../lib/router";
 import { nicheKey } from "../lib/keys";
 import { peek } from "../data/client";
@@ -82,17 +82,36 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
                 ["% of full Hub", p(s.pct_of_hub)],
                 [
                   "Step retention",
-                  item.prev ? (
-                    <span className="num">
-                      {fmtPct(pctOf(s.repos, item.prev.repos))} of {fmtInt(item.prev.repos)}
+                  !item.prev || !item.transition ? (
+                    "— (first stage)"
+                  ) : item.transition.retention !== null ? (
+                    <span className="num" data-testid="funnel-retention">
+                      {fmtPct2(item.transition.retention)} of {fmtInt(item.prev.repos)}
                     </span>
                   ) : (
-                    "— (first stage)"
+                    <span data-testid="funnel-retention">— (non-nested)</span>
                   ),
                 ],
-                ["Dropped vs previous", item.prev ? n(item.prev.repos - s.repos) : "—"],
+                [
+                  "Dropped vs previous",
+                  !item.prev || !item.transition ? (
+                    "—"
+                  ) : item.transition.dropped !== null ? (
+                    n(item.transition.dropped)
+                  ) : (
+                    <span data-testid="funnel-dropped">— (non-nested)</span>
+                  ),
+                ],
               ]}
             />
+            {item.transition && !item.transition.nested && item.transition.reason && (
+              <p className="callout callout--provisional" data-testid="funnel-nonnested-callout">
+                <b>
+                  Stage {item.transition.from}→{item.transition.to} is not nested.
+                </b>{" "}
+                <InlineCode text={item.transition.reason} /> The ratio of the two counts is not a retention rate.
+              </p>
+            )}
             <Section title="Note">
               <p>
                 <InlineCode text={s.note} />

@@ -4,6 +4,7 @@ import { useCorpusFile } from "../../data/client";
 import { fmtInt, fmtPct, fmtScore, pctOf, utf8Bytes } from "../../lib/format";
 import { navigate, useHashParam } from "../../lib/router";
 import { findDefinitions } from "../../lib/python";
+import { lineSource, previewSource } from "../../lib/code";
 import { MODALITIES } from "../../theme/tokens";
 import type { CodeSample, CodeSamplesFile } from "../../types/corpus";
 import { Card, ErrorNote, Loading, ModalityChip, useMediaQuery } from "../../components/primitives";
@@ -96,9 +97,11 @@ function FileMain({ c }: { c: CodeSample }) {
   const { open } = useInspector();
   const viewer = useRef<CodeViewerHandle | null>(null);
   const [cursor, setCursor] = useState<Map<string, number>>(new Map());
-  const src = c.source_text;
+  // Bytes are measured on the preview minus the UI trailer; lines on that text minus its terminating "\n".
+  const shown = useMemo(() => previewSource(c), [c]);
+  const src = useMemo(() => lineSource(shown), [shown]);
   const previewLines = useMemo(() => src.split("\n").length, [src]);
-  const previewBytes = useMemo(() => utf8Bytes(src), [src]);
+  const previewBytes = useMemo(() => utf8Bytes(shown), [shown]);
   const cls = useMemo(() => symbols(src, c.added_classes, "class"), [src, c.added_classes]);
   const meth = useMemo(() => symbols(src, c.added_methods, "def"), [src, c.added_methods]);
   const fns = useMemo(() => symbols(src, c.top_level_functions, "def"), [src, c.top_level_functions]);
@@ -193,17 +196,18 @@ function FileMain({ c }: { c: CodeSample }) {
           <p className="callout callout--provisional trunc" data-testid="code-trunc" data-truncated="1">
             <AlertTriangle size={13} aria-hidden /> <b>Truncated for preview.</b> Showing the first{" "}
             <span className="num">{fmtInt(previewLines)}</span> lines:{" "}
-            <span className="num">
+            <span className="num" data-testid="code-bytes" data-shown={previewBytes} data-total={c.bytes}>
               {fmtInt(previewBytes)} of {fmtInt(c.bytes)} bytes ({fmtPct(pctOf(previewBytes, c.bytes), 1)})
             </span>
             . The full file has <span className="num">{fmtInt(c.loc)}</span> LOC. LOC is hf-corpus's code-line count and is not
-            the same as raw preview lines, so bytes are the exact measure of how much is shown. Symbols defined after the cut
+            the same as raw preview lines, so bytes are the exact measure of how much is shown (the export's{" "}
+            <code>[truncated for static UI preview]</code> trailer is not counted or displayed). Symbols defined after the cut
             are marked <span className="badge-past">past preview</span>.
           </p>
         ) : (
           <p className="callout trunc" data-testid="code-trunc" data-truncated="0">
             Complete file: <span className="num">{fmtInt(previewLines)}</span> lines,{" "}
-            <span className="num">
+            <span className="num" data-testid="code-bytes" data-shown={previewBytes} data-total={c.bytes}>
               {fmtInt(previewBytes)} of {fmtInt(c.bytes)} bytes
             </span>{" "}
             (<span className="num">{fmtInt(c.loc)}</span> LOC by hf-corpus's count).
@@ -272,8 +276,9 @@ function Inspector({ d }: { d: CodeSamplesFile }) {
       <aside className="code-side" data-testid="code-sidebar">
         <SliceFigure
           exported={d.exported_count}
-          total={summary.status === "ready" ? summary.data.snapshot.unique_code_files : d.exported_count}
+          total={summary.status === "ready" ? summary.data.snapshot.unique_code_files : null}
           unit="unique code files"
+          pendingLabel={summary.status === "error" ? "corpus total unavailable" : undefined}
           totalLabel={
             <>
               total is <code>snapshot.unique_code_files</code>

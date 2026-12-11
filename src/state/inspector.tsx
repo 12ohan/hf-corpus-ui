@@ -14,10 +14,11 @@ import type {
   TaskSkewRow,
   YearlyAuditRow,
 } from "../types/corpus";
+import type { FunnelTransition } from "../lib/funnel";
 
 /** Everything the Detail Inspector drawer can show. */
 export type InspectorItem =
-  | { kind: "funnel_stage"; stage: FunnelStage; index: number; prev: FunnelStage | null; hub: number }
+  | { kind: "funnel_stage"; stage: FunnelStage; index: number; prev: FunnelStage | null; hub: number; transition: FunnelTransition | null }
   | { kind: "hygiene_tier"; tier: HygieneTier; totalBundles: number; totalRepos: number }
   | { kind: "task_skew"; row: TaskSkewRow }
   | { kind: "flow"; flow: ModalityFlow; v1Total: number; allTotal: number }

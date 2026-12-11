@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
 import { fmtInt, fmtScore } from "../../lib/format";
-import { floorTo } from "../../lib/keys";
+import { floorTo, PAIR_MODALITY_LABEL, PAIR_MODALITY_ORDER, pairModalityOf, type PairModality } from "../../lib/keys";
 import { useHashParam } from "../../lib/router";
 import { MODALITIES } from "../../theme/tokens";
 import type { MutualPairsFile } from "../../types/corpus";
@@ -11,6 +11,7 @@ import { SliceFigure, Stat } from "../../components/Slice";
 import { useRepoIndex } from "../../components/dossiers/shared";
 import { HUB_MIN, ResonanceNetwork, useAuthors } from "./ResonanceNetwork";
 import { PairPanel } from "./PairPanel";
+import { PairModalityBadge } from "../../components/PairModalityBadge";
 
 type Mode = "all" | "cross";
 const SIM_STEP = 0.005;
@@ -43,6 +44,11 @@ function Resonance({ d }: { d: MutualPairsFile }) {
   const matchedPairs = idx.ready
     ? pairs.filter((p) => idx.bundlesByRepo.has(p.src_example_repo_id) || idx.bundlesByRepo.has(p.dst_example_repo_id)).length
     : null;
+  const modalityCounts = useMemo(() => {
+    const m = new Map<PairModality, number>();
+    pairs.forEach((p) => m.set(pairModalityOf(p), (m.get(pairModalityOf(p)) ?? 0) + 1));
+    return m;
+  }, [pairs]);
   const emptySides = pairs.reduce((a, p) => a + (p.src_known_modalities.length ? 0 : 1) + (p.dst_known_modalities.length ? 0 : 1), 0);
 
   const visible = useMemo(() => {
@@ -227,7 +233,26 @@ function Resonance({ d }: { d: MutualPairsFile }) {
         </aside>
       </div>
 
-      <Card id="pair-table-card" kicker="Pair table" title={`${fmtInt(rows.length)} pairs · sorted by sim`} unit="pairs">
+      <Card
+        id="pair-table-card"
+        kicker="Pair table"
+        title={`${fmtInt(rows.length)} pairs · sorted by sim`}
+        unit="pairs"
+        footnote={
+          <span data-testid="pair-modality-legend">
+            Modality column (all {fmtInt(pairs.length)} exported pairs):{" "}
+            {PAIR_MODALITY_ORDER.map((k, i) => (
+              <span key={k} data-modality={k} data-count={modalityCounts.get(k) ?? 0}>
+                {i > 0 && " · "}
+                <code>{k}</code> {PAIR_MODALITY_LABEL[k]} <span className="num">{fmtInt(modalityCounts.get(k) ?? 0)}</span>
+              </span>
+            ))}
+            . <code>cross</code> is the exported <code>is_cross_modality</code> flag; otherwise a side with empty{" "}
+            <code>known_modalities</code> is <code>unknown</code>, identical sets are <code>same</code>, and partially shared
+            sets are <code>overlap</code>.
+          </span>
+        }
+      >
         {rows.length === 0 ? (
           <p className="muted">No pairs match these filters.</p>
         ) : (
@@ -282,7 +307,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
                       <td className="r num">{fmtScore(p.evidence_overlap)}</td>
                       <td className="r num">{fmtInt(p.mutual_rank)}</td>
                       <td>
-                        <span className={`cross-badge ${p.is_cross_modality ? "is-cross" : ""}`}>{p.is_cross_modality ? "cross" : "same"}</span>
+                        <PairModalityBadge p={p} short testId="pair-row-modality" />
                       </td>
                     </tr>
                   );

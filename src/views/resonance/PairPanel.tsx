@@ -3,8 +3,9 @@ import type { ModalityScope, MutualPair } from "../../types/corpus";
 import { fmtInt, fmtScore } from "../../lib/format";
 import { useInspector } from "../../state/inspector";
 import { ModalityChip } from "../../components/primitives";
-import { useRepoIndex } from "../../components/dossiers/shared";
+import { codeForRepo, PROVENANCE_LABEL, repoProvenance, useRepoIndex } from "../../components/dossiers/shared";
 import { goToCode } from "../../lib/router";
+import { PairModalityBadge } from "../../components/PairModalityBadge";
 
 function Side({
   label,
@@ -30,7 +31,8 @@ function Side({
   const idx = useRepoIndex();
   const { open, push, close } = useInspector();
   const bundles = idx.bundlesByRepo.get(repo) ?? [];
-  const code = idx.codeByRepo.get(repo) ?? [];
+  const code = codeForRepo(idx, repo);
+  const prov = repoProvenance(repo, bundles.length + code.length > 0);
   return (
     <div className="pair-side" data-testid={testId}>
       <div className="pair-side__k">{label}</div>
@@ -85,22 +87,27 @@ function Side({
             <Boxes size={11} aria-hidden /> Bundle
           </button>
         ))}
-        {code.map((c) => (
+        {code.map(({ code: c, shared }) => (
           <button
             key={c.file_sha256}
             type="button"
             className="xlink xlink--code"
             data-testid="pair-code-link"
+            data-sha={c.file_sha256}
+            data-shared={shared ? "1" : "0"}
+            title={shared ? `Same file (sha256) exported under ${c.repo_id}: ${c.canonical_rfilename}` : c.canonical_rfilename}
             onClick={() => {
               close();
               goToCode(c.file_sha256);
             }}
           >
-            <FileCode2 size={11} aria-hidden /> Code
+            <FileCode2 size={11} aria-hidden /> {shared ? "Code · shared file" : "Code"}
           </button>
         ))}
-        {!bundles.length && !code.length && (
-          <span className="repo-ref__hub">{idx.ready ? "not in curated bundle / code slices" : "matching…"}</span>
+        {prov !== "slice" && (
+          <span className="repo-ref__hub" data-testid="repo-provenance" data-provenance={idx.ready ? prov : "pending"}>
+            {idx.ready ? PROVENANCE_LABEL[prov] : "matching…"}
+          </span>
         )}
       </div>
     </div>
@@ -151,9 +158,7 @@ export function PairPanel({
       )}
       <div className="pair-panel__meta">
         <code className="chip">{p.scope_role_slice}</code>
-        <span className={`cross-badge ${p.is_cross_modality ? "is-cross" : ""}`} data-testid="pair-cross">
-          {p.is_cross_modality ? "cross-modality" : "same modality"}
-        </span>
+        <PairModalityBadge p={p} testId="pair-cross" />
       </div>
       <div className="pair-metrics">
         <div className="pair-metric">

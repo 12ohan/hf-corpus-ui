@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { CorpusSummary, TaskSkewRow } from "../../types/corpus";
-import { fmtCompact, fmtInt, fmtPct, fmtRatio } from "../../lib/format";
+import { fmtCompact, fmtInt, fmtPct, fmtPct2, fmtRatio, pctOf } from "../../lib/format";
 import { activate, Card, Segmented, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { linear, niceTicks } from "./scales";
@@ -77,11 +77,13 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
 
   const maxVal = Math.max(...rows.map((r) => r[metric]));
   const over100 = def.kind === "pct" ? rows.filter((r) => r[metric] > 100) : [];
-  // Percent metrics: x-axis always reaches at least 100% and extends to the max value — never clips.
-  const domainTop = def.kind === "pct" ? Math.max(100, maxVal) : niceTicks(maxVal, 5).top;
   const ref1 = def.kind === "ratio" ? 1 : 100;
 
   const narrow = w < 640;
+  // One tick computation drives both the domain and the ticks, so no tick can fall outside the axis.
+  const lin = niceTicks(maxVal, narrow ? 3 : 5);
+  // Percent metrics: x-axis always reaches at least 100% and extends to the max value — never clips.
+  const domainTop = def.kind === "pct" ? Math.max(100, maxVal) : lin.top;
   const labelW = narrow ? 0 : 196;
   const volW = narrow ? 0 : 64;
   const x0 = labelW;
@@ -92,16 +94,22 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
   const top = 22;
   const axisH = 22;
   const h = top + rows.length * rowH + axisH;
-  const ticks =
-    def.kind === "pct"
-      ? [0, 25, 50, 75, 100].filter((t) => !narrow || t % 50 === 0)
-      : niceTicks(maxVal, narrow ? 3 : 5).ticks;
+  const ticks = def.kind === "pct" ? [0, 25, 50, 75, 100].filter((t) => !narrow || t % 50 === 0) : lin.ticks;
+
+  // Coverage of the tag table vs the corpus totals (rows are the top tags + `untagged`, not every tag).
+  const hasUntagged = s.task_skew.some((r) => r.pipeline_tag === "untagged");
+  const nTags = s.task_skew.length - (hasUntagged ? 1 : 0);
+  const title = `Task skew decomposition: top ${fmtInt(nTags)} pipeline tags${hasUntagged ? " + untagged" : ""}`;
+  const hubTotal = s.funnel[0].repos;
+  const hubCovered = s.task_skew.reduce((a, r) => a + r.hub_repos, 0);
+  const caBundles = s.task_skew.reduce((a, r) => a + r.clean_arch_bundles, 0);
+  const caRepos = s.task_skew.reduce((a, r) => a + r.clean_arch_repos, 0);
 
   return (
     <Card
       id="task-skew"
       kicker="Fig. 3"
-      title="Task skew decomposition across 21 pipeline tags"
+      title={<span data-testid="skew-title">{title}</span>}
       unit={def.unit}
       actions={
         <div className="actions-row">
@@ -137,7 +145,16 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
             <b>{def.lens}</b> · <code>{def.key}</code> — {def.explain}
           </span>
           {def.kind === "ratio" && <> Dashed line marks 1.0× (proportional representation); filled bars are enriched, hollow bars depleted.</>}
-          {def.kind === "pct" && <> Dashed line marks 100%.</>}
+          {def.kind === "pct" && <> Dashed line marks 100%.</>}{" "}
+          <span data-testid="skew-coverage">
+            Coverage: these {fmtInt(s.task_skew.length)} rows hold <span className="num">{fmtInt(hubCovered)}</span> of{" "}
+            <span className="num">{fmtInt(hubTotal)}</span> Hub repos (<span className="num">{fmtPct2(pctOf(hubCovered, hubTotal))}</span>
+            ), <span className="num">{fmtInt(caBundles)}</span> of <span className="num">{fmtInt(s.clean_arch_stats.bundles)}</span>{" "}
+            <code>clean_arch</code> bundles (<span className="num">{fmtPct2(pctOf(caBundles, s.clean_arch_stats.bundles))}</span>) and{" "}
+            <span className="num">{fmtInt(caRepos)}</span> of <span className="num">{fmtInt(s.clean_arch_stats.repos)}</span>{" "}
+            <code>clean_arch</code> repos (<span className="num">{fmtPct2(pctOf(caRepos, s.clean_arch_stats.repos))}</span>); the
+            remaining tags are not in the table.
+          </span>
           {over100.length > 0 && (
             <span className="footnote-warn" data-testid="skew-over100">
               {" "}
@@ -166,7 +183,7 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
             {ticks.map((t) => (
               <g key={t}>
                 <line className="grid" x1={sx(t)} x2={sx(t)} y1={top} y2={h - axisH + 2} />
-                <text className="axis-label" x={sx(t)} y={h - 6} textAnchor="middle">
+                <text className="axis-label" x={sx(t)} y={h - 6} textAnchor={t === 0 && sx(t) < 16 ? "start" : "middle"}>
                   {def.kind === "ratio" ? `${t}×` : `${t}%`}
                 </text>
               </g>

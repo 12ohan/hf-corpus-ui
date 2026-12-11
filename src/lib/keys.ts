@@ -49,3 +49,30 @@ export function paddedDomain(min: number, max: number, count = 5, pad = 0.04): {
 export function floorTo(v: number, step: number): number {
   return Number((Math.floor(v / step + 1e-9) * step).toFixed(6));
 }
+
+/**
+ * Four-state pair modality from the two sides' `known_modalities` and the exported `is_cross_modality` flag.
+ * An empty side means the modality is unknown, so such a pair is never reported as "same".
+ */
+export type PairModality = "cross" | "unknown" | "same" | "overlap";
+export const PAIR_MODALITY_LABEL: Record<PairModality, string> = {
+  cross: "cross-modality",
+  unknown: "modality unknown",
+  same: "same modality",
+  overlap: "overlapping modalities",
+};
+export const PAIR_MODALITY_ORDER: readonly PairModality[] = ["cross", "overlap", "same", "unknown"];
+
+export function pairModality(src: readonly string[], dst: readonly string[], isCross: boolean): PairModality {
+  if (isCross) return "cross";
+  if (!src.length || !dst.length) return "unknown";
+  const a = new Set(src);
+  const b = new Set(dst);
+  if (a.size === b.size && [...a].every((m) => b.has(m))) return "same";
+  // Non-empty, not flagged cross: partial overlap. Disjoint sets would contradict the flag → unknown.
+  return [...a].some((m) => b.has(m)) ? "overlap" : "unknown";
+}
+
+export function pairModalityOf(p: { src_known_modalities: readonly string[]; dst_known_modalities: readonly string[]; is_cross_modality: boolean }): PairModality {
+  return pairModality(p.src_known_modalities, p.dst_known_modalities, p.is_cross_modality);
+}

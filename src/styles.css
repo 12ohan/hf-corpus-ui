@@ -3539,3 +3539,39 @@ code.small {
 :root[data-theme="dark"] .alluvial--narrow .ribbon:not(.has-hover) {
   fill-opacity: 0.42;
 }
+
+/* Round 2 · four-state pair modality */
+.cross-badge.is-overlap {
+  border-color: var(--st-provisional);
+  color: var(--ink);
+}
+.cross-badge.is-unknown {
+  border-style: dashed;
+  color: var(--ink-3);
+}
+.errata-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  border: 1px solid var(--st-contested);
+  color: var(--ink);
+  background: color-mix(in oklab, var(--st-contested) 14%, var(--card));
+  border-radius: 3px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.xrow__via {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+}
+.code-cut {
+  border-top: 1px dashed var(--st-provisional);
+  margin-top: 4px;
+  padding: 4px 10px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  background: color-mix(in oklab, var(--st-provisional) 8%, var(--code-surface));
+}
