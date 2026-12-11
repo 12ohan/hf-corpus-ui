@@ -23,8 +23,8 @@ import { Loading } from "./components/primitives";
 import Overview from "./views/Overview";
 
 const Previews = {
-  mechanisms: lazy(() => import("./views/previews/MechanismsPreview")),
-  ledger: lazy(() => import("./views/previews/LedgerPreview")),
+  mechanisms: lazy(() => import("./views/mechanisms/MechanismsView")),
+  ledger: lazy(() => import("./views/ledger/LedgerView")),
   niches: lazy(() => import("./views/previews/NichesPreview")),
   resonance: lazy(() => import("./views/previews/ResonancePreview")),
   code: lazy(() => import("./views/previews/CodePreview")),

@@ -1,65 +1,45 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
-import { useInspector, type InspectorItem } from "../state/inspector";
-import { fmtDateTime, fmtInt, fmtPct, fmtRatio, humanize, pctOf } from "../lib/format";
-import type { JsonValue } from "../types/corpus";
-import { InlineCode, ModalityChip, StatusBadge, UnitPill } from "./primitives";
+import { ArrowLeft, ExternalLink, FileCode2, X } from "lucide-react";
+import { itemLabel, useInspector, type InspectorItem } from "../state/inspector";
+import { fmtInt, fmtPct, fmtRatio, humanize, pctOf } from "../lib/format";
+import { navigate, type ViewId } from "../lib/router";
+import type { Bundle } from "../types/corpus";
+import { InlineCode, ModalityChip, UnitPill } from "./primitives";
+import { Chips, KV, Section, useRepoIndex } from "./dossiers/shared";
+import { MechanismDossier } from "./dossiers/MechanismDossier";
+import { ObservationDossier } from "./dossiers/ObservationDossier";
 
-type Row = [ReactNode, ReactNode];
-
-function KV({ rows }: { rows: Row[] }) {
+function BundleCodeLink({ b }: { b: Bundle }) {
+  const idx = useRepoIndex();
+  const { push } = useInspector();
+  const c = idx.codeBySha.get(b.primary_file_sha256);
+  if (!idx.ready) return <span className="muted small">checking code samples…</span>;
+  if (!c) return <span className="muted small">Primary file not in the 45 exported code samples.</span>;
   return (
-    <dl className="kv">
-      {rows.map(([k, v], i) => (
-        <div className="kv__row" key={i}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <button type="button" className="xlink xlink--code" onClick={() => push({ kind: "code_sample", item: c })} data-testid="xlink-code">
+      <FileCode2 size={11} aria-hidden /> View source code · {c.canonical_rfilename}
+    </button>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="insp-sec">
-      <h4 className="insp-sec__t">{title}</h4>
-      {children}
-    </section>
-  );
-}
-
-function List({ items }: { items: ReactNode[] }) {
-  if (!items.length) return <p className="muted">— none recorded —</p>;
-  return (
-    <ul className="insp-list">
-      {items.map((x, i) => (
-        <li key={i}>{x}</li>
-      ))}
-    </ul>
-  );
-}
-
-function Chips({ items }: { items: string[] }) {
-  if (!items.length) return <p className="muted">— none —</p>;
-  return (
-    <div className="chips">
-      {items.map((x) => (
-        <code key={x} className="chip">
-          {x}
-        </code>
-      ))}
-    </div>
-  );
-}
-
-function JsonView({ v }: { v: JsonValue }): ReactNode {
-  if (v === null) return <span className="muted">null</span>;
-  if (Array.isArray(v)) return <List items={v.map((x, i) => <JsonView key={i} v={x} />)} />;
-  if (typeof v === "object")
-    return <KV rows={Object.entries(v).map(([k, x]) => [<code key={k}>{k}</code>, <JsonView key={k} v={x} />])} />;
-  if (typeof v === "string") return <InlineCode text={v} />;
-  return <span className="num">{String(v)}</span>;
+/** Where "Open in tab" jumps for entity kinds. */
+function tabTarget(it: InspectorItem): { view: ViewId; focus?: string } | null {
+  switch (it.kind) {
+    case "mechanism":
+      return { view: "mechanisms", focus: it.item.mechanism_id };
+    case "observation":
+      return { view: "ledger", focus: it.item.obs_id };
+    case "bundle":
+      return { view: "niches", focus: it.item.observed_bundle_id };
+    case "niche":
+      return { view: "niches" };
+    case "pair":
+      return { view: "resonance" };
+    case "code_sample":
+      return { view: "code", focus: it.item.file_sha256 };
+    default:
+      return null;
+  }
 }
 
 const n = (x: number) => <span className="num">{fmtInt(x)}</span>;
@@ -264,86 +244,16 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
         kicker: humanize(m.family_axis),
         title: m.name,
         unit: "mechanism card",
-        body: (
-          <>
-            <div className="insp-badges">
-              <StatusBadge status={m.verification_status} />
-              <code className="chip">{m.mechanism_id}</code>
-            </div>
-            <Section title="Computational interface">
-              <JsonView v={m.computational_interface} />
-            </Section>
-            <Section title="Invariants">
-              <List items={m.invariants.map((x) => <InlineCode key={x} text={x} />)} />
-            </Section>
-            <Section title="Failure modes">
-              <List
-                items={m.failure_modes.map((f) => (
-                  <>
-                    <code>{f.mode}</code> — <InlineCode text={f.mechanism} />
-                  </>
-                ))}
-              />
-            </Section>
-            <Section title="Epistemic boundaries">
-              <List items={m.epistemic_boundaries.map((x) => <InlineCode key={x} text={x} />)} />
-            </Section>
-            <Section title="Limitations">
-              <List items={m.limitations.map((x) => <InlineCode key={x} text={x} />)} />
-            </Section>
-            <Section title="Verified repo examples">
-              <Chips items={m.verified_repo_examples} />
-            </Section>
-            <Section title="Linked observations">
-              <Chips items={m.linked_observation_ids} />
-            </Section>
-          </>
-        ),
+        body: <MechanismDossier m={m} />,
       };
     }
     case "observation": {
       const o = item.item;
       return {
-        kicker: o.category,
+        kicker: `${o.category} · ${o.unit_of_analysis}`,
         title: <InlineCode text={o.title} />,
-        unit: "observation",
-        body: (
-          <>
-            <div className="insp-badges">
-              <StatusBadge status={o.effective_verification_status} />
-              <code className="chip">{o.obs_id}</code>
-            </div>
-            <p>
-              <InlineCode text={o.summary} />
-            </p>
-            <KV
-              rows={[
-                ["Unit of analysis", <code>{o.unit_of_analysis}</code>],
-                ["Claim type", <code>{o.effective_claim_type ?? "untagged_legacy"}</code>],
-                ["Eval cohort", <code>{o.effective_eval_cohort ?? "—"}</code>],
-                ["Reviewer", <code>{o.reviewer}</code>],
-                ["Created", <span className="num">{fmtDateTime(o.created_at_utc)}</span>],
-                ["Ledger line", n(o.line_no)],
-              ]}
-            />
-            <Section title={`Applied events (${o.applied_events.length})`}>
-              <List
-                items={o.applied_events.map((e) => (
-                  <div className="evt">
-                    <div className="evt__h">
-                      <code>{e.record_kind}</code> · <span className="num">{fmtDateTime(e.created_at_utc)}</span> ·{" "}
-                      <code>{e.reviewer}</code>
-                      {e.new_verification_status && <StatusBadge status={e.new_verification_status} />}
-                    </div>
-                    <p className="small">
-                      <InlineCode text={e.reason} />
-                    </p>
-                  </div>
-                ))}
-              />
-            </Section>
-          </>
-        ),
+        unit: "observation · ledger events",
+        body: <ObservationDossier o={o} />,
       };
     }
     case "niche": {
@@ -401,6 +311,9 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
                 ["Custom kernel", b.has_custom_kernel ? "yes" : "no"],
               ]}
             />
+            <Section title="Source">
+              <BundleCodeLink b={b} />
+            </Section>
             <Section title="Added classes">
               <Chips items={b.added_classes} />
             </Section>
@@ -464,14 +377,15 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
 }
 
 export function InspectorDrawer() {
-  const { item, close } = useInspector();
+  const { item, stack, close, back } = useInspector();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastFocus = useRef<Element | null>(null);
+  const isOpen = item !== null;
 
+  // Focus management: remember the opener on open, restore it on close.
   useEffect(() => {
-    if (!item) return;
+    if (!isOpen) return;
     lastFocus.current = document.activeElement;
-    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -484,29 +398,65 @@ export function InspectorDrawer() {
       const lf = lastFocus.current;
       if (lf instanceof HTMLElement || lf instanceof SVGElement) lf.focus({ preventScroll: true });
     };
-  }, [item, close]);
+  }, [isOpen, close]);
+
+  // Each history step starts at the top of the drawer.
+  useEffect(() => {
+    if (!item || !panelRef.current) return;
+    panelRef.current.scrollTop = 0;
+    panelRef.current.focus({ preventScroll: true });
+  }, [item]);
 
   if (!item) return null;
   const r = render(item);
+  const prev = stack.length > 1 ? stack[stack.length - 2] : null;
+  const tab = tabTarget(item);
   return (
-    <div className="drawer-root" data-testid="inspector">
+    <div className="drawer-root" data-testid="inspector" data-kind={item.kind} data-depth={stack.length}>
       <div className="drawer-backdrop" data-testid="inspector-backdrop" onClick={close} />
-      <aside
-        className="drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Detail inspector"
-        ref={panelRef}
-        tabIndex={-1}
-      >
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Detail inspector" ref={panelRef} tabIndex={-1}>
+        <div className="drawer__nav">
+          {prev ? (
+            <button type="button" className="drawer__back" onClick={back} data-testid="inspector-back" title={`Back to ${itemLabel(prev)}`}>
+              <ArrowLeft size={14} aria-hidden />
+              <span className="drawer__back-l">{itemLabel(prev)}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="drawer__nav-r">
+            {tab && (
+              <button
+                type="button"
+                className="drawer__tab"
+                data-testid="inspector-open-tab"
+                onClick={() => {
+                  close();
+                  navigate(tab.view, tab.focus ? { focus: tab.focus } : undefined);
+                }}
+              >
+                <ExternalLink size={13} aria-hidden /> Open in tab
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={close} aria-label="Close inspector">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+        {stack.length > 1 && (
+          <ol className="drawer__crumbs" aria-label="Inspector history" data-testid="inspector-crumbs">
+            {stack.map((s, i) => (
+              <li key={i} className={i === stack.length - 1 ? "is-current" : ""}>
+                {itemLabel(s)}
+              </li>
+            ))}
+          </ol>
+        )}
         <header className="drawer__head">
           <div className="drawer__kicker">
             <span>Detail Inspector · {r.kicker}</span>
             <UnitPill unit={r.unit} />
           </div>
-          <button type="button" className="icon-btn" onClick={close} aria-label="Close inspector">
-            <X size={16} />
-          </button>
         </header>
         <h2 className="drawer__title">{r.title}</h2>
         <div className="drawer__body">{r.body}</div>

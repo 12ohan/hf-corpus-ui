@@ -81,6 +81,18 @@ function LedgerKpi() {
             {fmtInt(l.errataEvents)}
           </dd>
         </div>
+        <div className="is-warn">
+          <dt>contested obs</dt>
+          <dd className="num" data-testid="kpi-contested">
+            {fmtInt(l.contested)}
+          </dd>
+        </div>
+        <div className="is-crit">
+          <dt>refuted obs</dt>
+          <dd className="num" data-testid="kpi-refuted">
+            {fmtInt(l.refuted)}
+          </dd>
+        </div>
         <div>
           <dt>untagged legacy</dt>
           <dd className="num" data-testid="kpi-untagged">

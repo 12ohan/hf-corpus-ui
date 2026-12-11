@@ -60,8 +60,25 @@ function parse(hash: string): ViewId {
   return (VIEWS.find((v) => v.id === m)?.id ?? "overview") as ViewId;
 }
 
-export function navigate(id: ViewId) {
-  window.location.hash = `#/${id}`;
+export function navigate(id: ViewId, params?: Record<string, string>) {
+  const q = params ? `?${new URLSearchParams(params).toString()}` : "";
+  window.location.hash = `#/${id}${q}`;
+}
+
+function parseParams(hash: string): URLSearchParams {
+  const i = hash.indexOf("?");
+  return new URLSearchParams(i >= 0 ? hash.slice(i + 1) : "");
+}
+
+/** Read a query parameter from the hash route (e.g. `#/ledger?focus=obs_id`). */
+export function useHashParam(name: string): string | null {
+  const [v, setV] = useState<string | null>(() => parseParams(window.location.hash).get(name));
+  useEffect(() => {
+    const on = () => setV(parseParams(window.location.hash).get(name));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, [name]);
+  return v;
 }
 
 export function useRoute(): ViewId {

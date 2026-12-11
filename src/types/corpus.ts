@@ -146,6 +146,7 @@ export interface LearnedParameterObservation {
   finding: string;
   artifact?: string;
   pinned_sha?: string;
+  weights_sha256?: string;
 }
 
 export interface FailureMode {

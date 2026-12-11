@@ -23,6 +23,12 @@ export function fmtCompact(n: number): string {
   return n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
 }
 
+/** Compact with two decimals at ≥1M so near-equal millions stay distinguishable (1.10M vs 1.05M). */
+export function fmtCompactM(n: number): string {
+  if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  return fmtCompact(n);
+}
+
 export function fmtDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;

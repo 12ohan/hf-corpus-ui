@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CorpusSummary, RowProvenance, YearlyAuditRow } from "../../types/corpus";
-import { fmtCompact, fmtInt, fmtPct, pctOf } from "../../lib/format";
+import { fmtCompact, fmtCompactM, fmtInt, fmtPct, pctOf } from "../../lib/format";
 import { activate, Card, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { linear, niceTicks } from "./scales";
@@ -93,8 +93,8 @@ function YearlyPanel({ s }: { s: CorpusSummary }) {
                   <text className="axis-label num" x={cx} y={H - 6} textAnchor="middle">
                     {r.year}
                   </text>
-                  <text className="row-meta num" x={cx} y={yT - 4} textAnchor="middle">
-                    {fmtCompact(r.total_models)}
+                  <text className="row-meta num" x={cx} y={yT - 4} textAnchor="middle" data-testid="yearly-label">
+                    {fmtCompactM(r.total_models)}
                   </text>
                 </g>
               );
@@ -210,11 +210,11 @@ function ColliderPanel({ s }: { s: CorpusSummary }) {
                 <circle key={`${sr.key}-${r.year}`} cx={sx(i)} cy={sy(r[sr.key])} r={hi === i ? 5 : 3.5} className={`dot ${sr.cls}`} />
               )),
             )}
-            <text className="end-label" x={w - right + 8} y={Math.min(endA, endB - 14) + 4}>
-              tagged {fmtPct(last.readme_pct_tagged_l0, 1)}
+            <text className="end-label" x={w - right + 8} y={Math.min(endA, endB - 14) + 4} data-testid="collider-end">
+              tagged {fmtPct(last.readme_pct_tagged_l0)}
             </text>
-            <text className="end-label" x={w - right + 8} y={Math.max(endB, endA + 14) + 4}>
-              untagged {fmtPct(last.readme_pct_untagged_l0, 1)}
+            <text className="end-label" x={w - right + 8} y={Math.max(endB, endA + 14) + 4} data-testid="collider-end">
+              untagged {fmtPct(last.readme_pct_untagged_l0)}
             </text>
             {rows.map((r, i) => (
               <g key={r.year}>

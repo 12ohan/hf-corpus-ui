@@ -18,6 +18,8 @@ export interface LedgerStats {
   errataEvents: number;
   errataByReviewer: [string, number][];
   contestedOrRefuted: number;
+  contested: number;
+  refuted: number;
 }
 
 /** Errata = ledger events appended by an errata reviewer pass (reviewer id contains "errat"). */
@@ -31,6 +33,8 @@ export function ledgerStats(d: ObservationsFile): LedgerStats {
     reclassifications: d.events.filter((e) => e.record_kind === "cohort_reclassification").length,
     errataEvents: errata.length,
     errataByReviewer: [...byRev.entries()].sort((a, b) => b[1] - a[1]),
+    contested: d.observations.filter((o) => o.effective_verification_status === "contested").length,
+    refuted: d.observations.filter((o) => o.effective_verification_status === "refuted").length,
     contestedOrRefuted: d.observations.filter(
       (o) => o.effective_verification_status === "contested" || o.effective_verification_status === "refuted",
     ).length,

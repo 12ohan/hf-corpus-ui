@@ -287,7 +287,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       for (const id of ["mechanisms", "ledger", "niches", "resonance", "code"]) {
         await page.goto(`/#/${id}`);
         await expect(page.getByTestId(`view-${id}`)).toBeVisible();
-        await expect(page.getByTestId("preview-stat").first()).toBeVisible();
+        // Tabs 2–3 became full views in Phase 2; 4–6 are still count previews.
+        if (["niches", "resonance", "code"].includes(id)) await expect(page.getByTestId("preview-stat").first()).toBeVisible();
         await expect(page.getByTestId(`view-${id}`).getByTestId("unit-pill").first()).toBeVisible();
         await expectNoOverflow(page);
       }
