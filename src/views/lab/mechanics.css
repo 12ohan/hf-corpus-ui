@@ -1,0 +1,134 @@
+.mechanics-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(268px, 30%);
+  align-items: center;
+  gap: 16px;
+  margin: 10px 0 14px;
+}
+
+.mechanics-detail {
+  background: var(--canvas);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.mechanics-detail dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.mechanics-detail dt,
+.mechanics-detail th {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.mechanics-detail dd,
+.mechanics-detail td {
+  font-family: var(--font-mono);
+  text-align: right;
+  margin: 0;
+}
+
+.mechanics-detail table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.mechanics-detail th,
+.mechanics-detail td {
+  text-align: right;
+  border-bottom: 1px solid var(--hair);
+  padding: 6px 3px;
+}
+
+.mechanics-detail th:first-child {
+  text-align: left;
+}
+
+.mechanics-detail .is-on > * {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.mechanics-badge {
+  display: inline-block;
+  font: 600 12px/1.5 var(--font-mono);
+  margin: 2px 4px 2px 0;
+  padding: 2px 7px;
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  background: var(--card);
+  border-radius: var(--radius);
+}
+
+.mechanics-mark {
+  cursor: pointer;
+}
+
+.mechanics-hit {
+  fill: transparent;
+}
+
+.mechanics-mark:hover .mechanics-hit {
+  fill: var(--hover);
+}
+
+.mechanics-mark[aria-pressed="true"] .mechanics-hit {
+  fill: color-mix(in srgb, var(--accent) 8%, transparent);
+  stroke: var(--seq-lo);
+}
+
+.mechanics-mark:focus-visible {
+  outline: none;
+}
+
+.mechanics-mark:focus-visible .mechanics-hit {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.mechanics-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.mechanics-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+
+.mechanics-flat {
+  background: var(--accent);
+  fill: var(--accent);
+}
+
+.mechanics-tree {
+  background: var(--mod-text_encoder_embed);
+  fill: var(--mod-text_encoder_embed);
+}
+
+.mechanics-target {
+  align-self: end;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 1100px) {
+  .mechanics-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

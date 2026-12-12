@@ -27,7 +27,11 @@ async function fetchJson<T>(name: CorpusFileName): Promise<T> {
     // A static host answering a missing file with its HTML fallback page must not reach JSON.parse.
     const type = res.headers.get("content-type") ?? "";
     if (!/\bjson\b/i.test(type)) throw new Error(`Failed to load ${name}.json: expected JSON, got ${type || "no content-type"}`);
-    return (await res.json()) as T;
+    const data = await res.json();
+    if ((name === "lab_experiments" || name === "chladni_summary") && data?.schema_version !== 1) {
+      throw new Error(`Unsupported schema for ${name}.json. Reload the page to check for an updated snapshot.`);
+    }
+    return data as T;
   } catch (err) {
     if (ctl.signal.aborted) throw new Error(`Failed to load ${name}.json: no response after ${FETCH_TIMEOUT_MS / 1000} s`);
     throw err;

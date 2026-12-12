@@ -12,10 +12,25 @@ Static React + TypeScript interactive architectural research workbench for **HF-
 4. **Chladni Niches & Architecture Explorer** — Curated slices of structural niches (`277 / 2,537`) and `clean_arch` bundles (`800 / 27,999`) with custom SVG scatterplots and direct links to source files.
 5. **Cross-Lab Component Resonance** — Author-clustered circular chord network and side-by-side comparison inspector over `270 / 110,991` cross-author reciprocal component pairs.
 6. **Custom Architecture Code Inspector** — `45` deduplicated `.py` files with baseline comparison, byte-exact preview truncation notices, symbol-jump outline, in-file search, and lightweight single-pass Python syntax highlighting.
+7. **Empirical Lab & Chladni Workbench** — M7 precision and its validation erratum, M4 capacity trajectories and decay spectra, M5 memory and M6 decoding comparisons, Chladni run inspections and Blind 11 retrieval failures. Open `#/lab` and use the arrow keys on the tabs. Select a chart mark to update the readout and share the resulting URL.
 
 ## Data & Immutability
 
 All datasets live as static, read-only JSON snapshots under `public/data/` (~4.9 MB total). Every data fetch goes through `src/data/client.ts` (lazy-fetched and Promise-cached), making it straightforward to swap static JSON for a self-hosted read-only DuckDB API later.
+
+### Refreshing the empirical lab
+
+The two workbench snapshots are checked in. Building and serving the app requires only the UI checkout. To refresh them, use Python 3.10+ with the sibling corpus at `../hf-corpus/corpus/layer3/`.
+
+```bash
+python3 scripts/export_lab_data.py           # regenerate only the two View 7 JSON files
+python3 scripts/export_lab_data.py --check   # compare bytes without writing snapshots
+python3 -m pytest -q scripts/tests           # requires pytest
+```
+
+The standard-library exporter reads completed JSON and JSONL receipts. It verifies model cohorts and paired statistics, matches resolution audits by SHA-256, and checks directed retrieval totals against the atlas. A missing or inconsistent receipt can produce a contested panel. Where a complete archived run is available for Pythia or decoding, its original path and date identify the fallback. Undated audits use the linked input's timestamp, and inspection files use the run creation time. The UI labels both cases.
+
+`lab_experiments.json` and `chladni_summary.json` use schema version 1, defined in `src/types/lab.ts`. The exporter checks the combined size against a 500,000-byte limit and replaces changed files atomically. The seven original snapshots stay untouched. Browser QA writes both themes and viewport sizes to `.local/qa-view7/`.
 
 ## Local Development & Self-Hosting
 

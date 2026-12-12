@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type ViewId = "overview" | "mechanisms" | "ledger" | "niches" | "resonance" | "code";
+export type ViewId = "overview" | "mechanisms" | "ledger" | "niches" | "resonance" | "code" | "lab";
 
 export interface ViewDef {
   id: ViewId;
@@ -52,6 +52,13 @@ export const VIEWS: readonly ViewDef[] = [
     short: "Code Inspector",
     phase: "Phase 3",
     description: "Deduplicated custom .py architecture files",
+  },
+  {
+    id: "lab",
+    label: "Empirical Lab & Chladni Workbench",
+    short: "Empirical Lab",
+    phase: "Phase 4",
+    description: "M7 precision, M4 capacity, M5 memory, M6 decoding, Chladni runs and retrieval failures",
   },
 ];
 

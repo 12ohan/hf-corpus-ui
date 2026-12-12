@@ -1,5 +1,5 @@
 /**
- * Strict, zero-`any` types for the seven read-only JSON snapshots in `public/data/`.
+ * Strict, zero-`any` types for the read-only JSON snapshots in `public/data/`.
  * Shapes were derived by inspecting the files on disk; do not add fields that are not there.
  */
 
@@ -448,6 +448,8 @@ export interface CodeSamplesFile {
 /* ───────────────────────── registry ───────────────────────── */
 
 export interface CorpusFiles {
+  lab_experiments: import("./lab").LabExperiments;
+  chladni_summary: import("./lab").ChladniSummary;
   corpus_summary: CorpusSummary;
   mechanisms: MechanismsFile;
   observations: ObservationsFile;

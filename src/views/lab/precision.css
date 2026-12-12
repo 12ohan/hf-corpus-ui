@@ -1,0 +1,55 @@
+.m7-key, .m7-notes, .m7-key span, .m7-notes button, .m7-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.m7-key {
+  color: var(--ink-2);
+  font-size: 12px;
+  padding: 8px 0;
+  gap: 6px 16px;
+  border-block: 1px solid var(--hair);
+}
+.m7-key span { gap: 4px; }
+.m7-key .m7-unit { margin-left: auto; }
+.m7-plot { margin-block: 4px 12px; }
+.m7-plot > svg { display: block; font-size: 12px; fill: var(--ink-2); }
+.m7-plot .m7-label { font-size: 13px; fill: var(--ink); font-weight: 600; }
+.m7-row { cursor: pointer; }
+.m7-row .m7-hit { fill: transparent; }
+.m7-row:hover .m7-hit { fill: var(--hover); }
+.m7-row[aria-pressed="true"] .m7-hit { fill: var(--accent); fill-opacity: .11; }
+.m7-row[aria-pressed="true"] text { fill: var(--ink); font-weight: 650; }
+.m7-row:focus-visible { outline-offset: -2px; }
+.m7-detail {
+  background: var(--canvas);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  justify-content: space-between;
+  padding: 10px 14px;
+  gap: 8px 20px;
+  overflow-wrap: anywhere;
+}
+.m7-detail .mono, .m7-detail .num { font-size: 12px; }
+.m7-detail div.num { color: var(--ink-2); margin-top: 2px; }
+.m7-notes { gap: 5px 14px; }
+.m7-notes button {
+  gap: 5px;
+  cursor: pointer;
+  border: 0;
+  padding: 5px 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  background: none;
+}
+.m7-notes button svg { color: var(--st-contested); }
+.m7-notes button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.m7-notes button:hover { color: var(--accent); }
+.m7-drift { margin-top: 5px; }
+@media (max-width: 650px) {
+  .m7-key { gap: 5px 10px; }
+  .m7-key .m7-unit { margin-left: 0; }
+  .m7-detail { padding-inline: 10px; }
+  .m7-notes { margin-bottom: 6px; }
+}

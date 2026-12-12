@@ -5,6 +5,7 @@ import {
   FlaskConical,
   Gauge,
   Menu,
+  Microscope,
   Moon,
   Network,
   ScrollText,
@@ -29,6 +30,7 @@ const LOADERS = {
   niches: () => import("./views/niches/NichesView"),
   resonance: () => import("./views/resonance/ResonanceView"),
   code: () => import("./views/code/CodeView"),
+  lab: () => import("./views/LabWorkbenchView"),
 } as const;
 type LazyId = keyof typeof LOADERS;
 
@@ -56,6 +58,7 @@ const ICONS: Record<ViewId, typeof Gauge> = {
   niches: Boxes,
   resonance: Network,
   code: FileCode2,
+  lab: Microscope,
 };
 
 type Theme = "light" | "dark";

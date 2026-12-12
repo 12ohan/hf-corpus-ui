@@ -1,0 +1,81 @@
+.run-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.run-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 35%);
+  gap: 16px;
+  align-items: start;
+}
+.run-chart { min-width: 0; }
+.run-chart svg { display: block; }
+.run-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.run-key i, .run-readout i {
+  display: inline-block;
+  margin-right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+}
+.run-mark { cursor: pointer; }
+.run-mark .run-bg { fill: transparent; }
+.run-mark:hover .run-bg { fill: var(--hover); }
+.run-mark[aria-pressed=true] .run-bg {
+  fill: var(--canvas);
+  stroke: var(--hair-strong);
+}
+.run-mark:focus-visible { outline: none; }
+.run-mark:focus-visible .run-bg { stroke: var(--focus); stroke-width: 2; }
+.run-mark .run-remain { fill: var(--card); font-weight: 600; }
+.run-readout {
+  background: var(--canvas);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.run-readout dt { color: var(--ink-2); }
+.run-readout dl, .run-readout ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.run-readout dl > div, .run-readout li {
+  padding: 5px 0;
+  border-top: 1px solid var(--hair);
+}
+.run-readout dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.run-readout dd { margin: 0; }
+.run-readout strong { display: inline-block; }
+.run-readout strong:not(.mono)::first-letter { text-transform: uppercase; }
+.run-readout a { font-size: 12px; text-underline-offset: 2px; }
+.run-recall {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.run-recall div {
+  flex: 1 1 110px;
+  color: var(--ink-2);
+  font-size: 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--hair-strong);
+}
+.run-recall .num { display: block; color: var(--ink); font-size: 20px; }
+@media (max-width: 1090px) and (min-width: 901px), (max-width: 760px) {
+  .run-split { grid-template-columns: minmax(0, 1fr); }
+}

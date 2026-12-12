@@ -1,0 +1,89 @@
+.lab-stack, .lab-grid {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1150px) {
+  .lab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lab :is(button, select, [tabindex], summary) { scroll-margin-block: 72px 18px; }
+.lab :is(select, input) { max-width: 100%; }
+.lab-tabs .subtab { padding: 9px 18px; }
+.lab-tabs .subtab.is-on svg { color: var(--accent); }
+.lab-note {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+}
+.lab-alert {
+  padding: 10px 13px;
+  border-left: 3px solid var(--st-contested);
+  background: color-mix(in srgb, var(--st-contested) 6%, var(--card));
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lab-sources {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+.lab-sources li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  min-width: 0;
+}
+.lab-path { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.lab-path svg { flex: none; }
+.lab-path .mono, .lab-sources time {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.lab-sources time { margin-left: auto; }
+.lab-status {
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.lab-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--st-observed);
+}
+.lab-status[data-tone="warn"]::before { background: var(--st-contested); }
+.lab-status[data-tone="ok"]::before { background: var(--st-replicated); }
+.lab-status[data-tone="refuted"]::before { background: var(--st-refuted); }
+.lab-path a { text-underline-offset: 2px; }
+@media (max-width: 650px) {
+  .lab-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 0;
+    gap: 5px;
+  }
+  .lab-tabs .subtab {
+    border: 1px solid var(--hair-strong);
+    border-radius: var(--radius);
+    justify-content: center;
+    padding: 9px;
+    margin: 0;
+  }
+  .lab-tabs .subtab.is-on { border-color: var(--accent); color: var(--accent); }
+  .lab .card { padding: 14px; }
+  .lab-sources { gap: 10px; }
+  .lab-sources li { align-items: flex-start; flex-direction: column; }
+  .lab-sources time { margin-left: 0; }
+  .lab-path { align-items: baseline; }
+  .lab-path svg { display: none; }
+}
