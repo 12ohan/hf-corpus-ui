@@ -59,7 +59,7 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
       }
       footnote={
         <>
-          Bars show repos at each stage; right column gives % of the full Hub (from JSON). Step retention (stage ÷
+          Bars show repo counts at each stage. Labels give the share of the full Hub. Step retention (stage ÷
           previous stage, derived, 2 decimals) is shown only where the stage is a subset of the previous one (
           <span className="num" data-testid="funnel-nested-list">{nestedSummary(transitions)}</span>). The other steps are{" "}
           <b>non-nested</b>, so their ratio is not a retention rate:{" "}
@@ -90,7 +90,12 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
             {ticks.map((t) => (
               <g key={t}>
                 <line className="grid" x1={sx(t)} x2={sx(t)} y1={top} y2={h - axisH + 4} />
-                <text className="axis-label" x={sx(t)} y={h - 8} textAnchor="middle">
+                <text
+                  className="axis-label"
+                  x={sx(t)}
+                  y={h - 8}
+                  textAnchor={narrow && t === ticks[0] ? "start" : narrow && t === ticks.at(-1) ? "end" : "middle"}
+                >
                   {tickLabel(t)}
                 </text>
               </g>
@@ -134,7 +139,7 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
                 >
                   <rect className="hit" x={0} y={y} width={w} height={rowH} />
                   {narrow ? (
-                    <text className="row-label" x={0} y={y + 12}>
+                    <text className="row-label halo" x={0} y={y + 12}>
                       <tspan className="row-idx">{i + 1} </tspan>
                       <SvgInlineCode text={st.stage} />
                     </text>
@@ -154,7 +159,7 @@ export function FunnelChart({ s }: { s: CorpusSummary }) {
                     style={{ fill: `color-mix(in oklab, var(--seq-hi) ${Math.round(100 - ord * 55)}%, var(--seq-lo))` }}
                   />
                   {narrow ? (
-                    <text className="row-meta" x={0} y={y + 48}>
+                    <text className="row-meta halo" x={0} y={y + 48}>
                       <tspan className="num strong">{fmtInt(st.repos)}</tspan>
                       <tspan className="num"> · {fmtPct(st.pct_of_hub)} of Hub</tspan>
                       {tr && (

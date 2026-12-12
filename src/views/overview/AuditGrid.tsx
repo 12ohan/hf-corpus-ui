@@ -33,7 +33,7 @@ function YearlyPanel({ s }: { s: CorpusSummary }) {
       unit="models (Hub rows)"
       footnote={
         <>
-          Dark overlay = <code>2022-03-02</code> backfill epoch (<span className="num">{fmtInt(totalEpoch)}</span>{" "}
+          The orange overlay marks the <code>2022-03-02</code> backfill epoch (<span className="num">{fmtInt(totalEpoch)}</span>{" "}
           models share one creation date). <code>createdAt &gt; lastModified</code>:{" "}
           <span className="num">{fmtInt(totalCam)}</span> rows. Daily-API rows absent from L0:{" "}
           <span className="num">{fmtInt(totalDaily)}</span>.
@@ -143,7 +143,8 @@ function ColliderPanel({ s }: { s: CorpusSummary }) {
   const { open } = useInspector();
   const H = 230;
   const left = 36;
-  const right = 86;
+  // Reserve space for "untagged", a two-decimal percentage and the gap from the dot.
+  const right = 108;
   const top = 16;
   const bottom = H - 24;
   const sx = linear(0, rows.length - 1, left + 10, w - right);

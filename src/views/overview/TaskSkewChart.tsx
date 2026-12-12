@@ -199,6 +199,8 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
               const barH = narrow ? 12 : 14;
               const end = sx(v);
               const enriched = def.kind === "ratio" ? v >= 1 : true;
+              // Line up depleted values just beyond the guide so it never bisects a number.
+              const valueX = (enriched ? end : sx(ref1)) + 5;
               const isOver = def.kind === "pct" && v > 100;
               const labelInside = end + valueRoom > (narrow ? w : x1 + valueRoom) && end - x0 > 60;
               return (
@@ -230,6 +232,7 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
                   ))}
                 >
                   <rect className="hit" x={0} y={y} width={w} height={rowH} />
+                  {narrow && <rect className="skew-caption-bg" x={0} y={y - 2} width={w} height={14} />}
                   {narrow ? (
                     <text className="row-label mono halo" x={0} y={y + 10}>
                       {r.pipeline_tag}
@@ -250,7 +253,7 @@ export function TaskSkewChart({ s }: { s: CorpusSummary }) {
                   />
                   <text
                     className={`row-value num halo ${labelInside ? "row-value--inside" : ""}`}
-                    x={labelInside ? end - 4 : end + 5}
+                    x={labelInside ? end - 4 : valueX}
                     y={barY + barH / 2 + 4}
                     textAnchor={labelInside ? "end" : "start"}
                     data-testid="skew-value"

@@ -86,7 +86,7 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
   const padX = narrow ? 0 : 168;
   const xL = padX;
   const xR = w - padX - nodeW;
-  const top = 14;
+  const top = 18;
   const H = narrow ? 470 : 440;
   const bottom = H - 14;
 
@@ -267,10 +267,10 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
             role="img"
             aria-label={`Modality flows v1 to v2, ${mode === "changed" ? "changed only" : "all flows"}`}
           >
-            <text className="axis-title" x={xL} y={9}>
+            <text className="axis-title" x={xL} y={12}>
               v1
             </text>
-            <text className="axis-title" x={xR + nodeW} y={9} textAnchor="end">
+            <text className="axis-title" x={xR + nodeW} y={12} textAnchor="end">
               v2
             </text>
             <g className="ribbons">
@@ -364,13 +364,13 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
                   {...activate(() => open({ kind: "flow", flow: f, v1Total: v1Totals.get(f.from) ?? 0, allTotal }))}
                 >
                   <td>
-                    <ModalityChip scope={f.from} />
+                    <ModalityChip scope={f.from} wrap />
                   </td>
                   <td>
-                    <ModalityChip scope={f.to} />
+                    <ModalityChip scope={f.to} wrap />
                   </td>
                   <td className="r num">{fmtInt(f.bundles)}</td>
-                  <td className="r num muted">{fmtPct(pctOf(f.bundles, total))}</td>
+                  <td className="r num muted">{fmtPct(pctOf(f.bundles, total), 3)}</td>
                 </tr>
               ))}
             </tbody>

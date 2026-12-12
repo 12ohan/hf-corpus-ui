@@ -700,6 +700,11 @@ button {
   gap: 6px;
   flex-wrap: wrap;
 }
+@media (min-width: 721px) {
+  .kpi__head {
+    flex-direction: column;
+  }
+}
 .kpi__label {
   font-size: 12px;
   font-weight: 600;
@@ -886,6 +891,13 @@ svg .num {
   font-family: var(--font-mono) !important;
   font-size: 10.5px !important;
   font-weight: 600;
+}
+.skew-caption-bg {
+  fill: var(--card);
+  pointer-events: none;
+}
+.mark-row:is(:hover, :focus-visible) .skew-caption-bg {
+  fill: var(--hover);
 }
 
 .ribbon {
@@ -1101,6 +1113,34 @@ path.line {
   cursor: pointer;
   font-size: 12px;
   color: var(--ink-2);
+}
+.tier-label {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  #task-skew .seg__lens,
+  #alluvial .seg .num {
+    display: block;
+  }
+  .mod-chip--wrap,
+  #hygiene .tier-label code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mod-chip--wrap .mod-chip__sw,
+  .tier-label .swatch {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 360px) {
+  #task-skew,
+  #alluvial {
+    padding-inline: 8px;
+  }
+  #alluvial .node-label__name {
+    font-size: 10px;
+  }
 }
 
 /* audit grid */

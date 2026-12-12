@@ -1,6 +1,6 @@
 import type { CorpusSummary, HygieneTier } from "../../types/corpus";
 import { fmtInt, fmtPct, pctOf } from "../../lib/format";
-import { activate, Card, Tooltip, useMeasure, useTip } from "../../components/primitives";
+import { activate, BreakableId, Card, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { sum } from "./derive";
 
@@ -114,8 +114,10 @@ export function HygieneTiers({ s }: { s: CorpusSummary }) {
             {tiers.map((t, i) => (
               <tr key={t.tier} className="clickable" {...activate(() => inspect(t))}>
                 <td>
-                  <span className="swatch" style={{ background: tierColor(i, tiers.length) }} aria-hidden />
-                  <code>{t.tier}</code>
+                  <span className="tier-label">
+                    <span className="swatch" style={{ background: tierColor(i, tiers.length) }} aria-hidden />
+                    <code><BreakableId text={t.tier} /></code>
+                  </span>
                 </td>
                 <td className="r num">{fmtInt(t.bundles)}</td>
                 <td className="r num muted">{fmtPct(pctOf(t.bundles, totals.bundles))}</td>
