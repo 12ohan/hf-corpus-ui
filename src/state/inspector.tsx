@@ -71,15 +71,37 @@ export function itemLabel(it: InspectorItem): string {
   }
 }
 
+/** Identity of an item for history de-duplication: kind + its natural key. */
+export function itemKey(it: InspectorItem): string {
+  switch (it.kind) {
+    case "mechanism":
+      return `mechanism:${it.item.mechanism_id}`;
+    case "observation":
+      return `observation:${it.item.obs_id}`;
+    case "niche":
+      return `niche:${it.item.niche_scope}:${it.item.resolution}:${it.item.niche_id}`;
+    case "bundle":
+      return `bundle:${it.item.observed_bundle_id}`;
+    case "code_sample":
+      return `code_sample:${it.item.file_sha256}`;
+    case "pair":
+      return `pair:${it.item.scope_role_slice}:${it.item.src_example_repo_id}:${it.item.src_example_qualname}:${it.item.dst_example_repo_id}:${it.item.dst_example_qualname}`;
+    default:
+      return `${it.kind}:${itemLabel(it)}`;
+  }
+}
+
 interface InspectorCtx {
   /** Top of the history stack (what is shown). */
   item: InspectorItem | null;
   stack: InspectorItem[];
   /** Open fresh: replaces the history. Used by charts, lists, the palette. */
   open: (item: InspectorItem) => void;
-  /** Follow a cross-link from inside the inspector: pushes onto history. */
+  /** Follow a cross-link from inside the inspector: pushes onto history (not if it is already on top). */
   push: (item: InspectorItem) => void;
   back: () => void;
+  /** Return to history entry `index` (breadcrumbs), dropping everything after it. */
+  jump: (index: number) => void;
   close: () => void;
 }
 
@@ -88,12 +110,16 @@ const Ctx = createContext<InspectorCtx | null>(null);
 export function InspectorProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<InspectorItem[]>([]);
   const open = useCallback((it: InspectorItem) => setStack([it]), []);
-  const push = useCallback((it: InspectorItem) => setStack((s) => [...s, it]), []);
+  const push = useCallback(
+    (it: InspectorItem) => setStack((s) => (s.length && itemKey(s[s.length - 1]) === itemKey(it) ? s : [...s, it])),
+    [],
+  );
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
-  const close = useCallback(() => setStack([]), []);
+  const jump = useCallback((i: number) => setStack((s) => (i >= 0 && i < s.length - 1 ? s.slice(0, i + 1) : s)), []);
+  const close = useCallback(() => setStack((s) => (s.length ? [] : s)), []);
   const value = useMemo(
-    () => ({ item: stack.length ? stack[stack.length - 1] : null, stack, open, push, back, close }),
-    [stack, open, push, back, close],
+    () => ({ item: stack.length ? stack[stack.length - 1] : null, stack, open, push, back, jump, close }),
+    [stack, open, push, back, jump, close],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -102,4 +128,10 @@ export function useInspector(): InspectorCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error("useInspector outside provider");
   return c;
+}
+
+/** Whether the inspector is open; false outside the provider (so shared primitives work anywhere). */
+export function useInspectorOpen(): boolean {
+  const c = useContext(Ctx);
+  return !!c && c.stack.length > 0;
 }

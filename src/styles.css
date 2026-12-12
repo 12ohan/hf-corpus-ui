@@ -1001,7 +1001,8 @@ path.line {
 /* tooltip */
 .tooltip {
   position: fixed;
-  z-index: 80;
+  /* Below the inspector drawer (60) and palette (70): a tooltip never covers an open modal. */
+  z-index: 50;
   pointer-events: none;
   max-width: min(340px, calc(100vw - 16px));
   background: var(--card);
@@ -1270,9 +1271,14 @@ path.line {
   }
 }
 .error-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
   color: var(--st-refuted);
   font-family: var(--font-mono);
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .callout {
   font-size: 12px;
@@ -3574,4 +3580,127 @@ code.small {
   font-size: 11px;
   color: var(--ink-2);
   background: color-mix(in oklab, var(--st-provisional) 8%, var(--code-surface));
+}
+
+/* ─────────────── Round 2 · Batch 2: modals, errors, focus notices ─────────────── */
+
+.main:focus {
+  outline: none;
+}
+
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--hair-strong);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.retry-btn:hover {
+  border-color: var(--ink-3);
+}
+
+.error-boundary {
+  border: 1px solid color-mix(in oklab, var(--st-refuted) 45%, var(--hair));
+  background: color-mix(in oklab, var(--st-refuted) 5%, var(--card));
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+}
+.error-boundary__t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  color: var(--st-refuted);
+}
+.error-boundary p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.error-boundary__msg {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.error-boundary__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.focus-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklab, var(--st-provisional) 50%, var(--hair));
+  border-left: 3px solid var(--st-provisional);
+  background: color-mix(in oklab, var(--st-provisional) 7%, var(--card));
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.focus-notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--st-provisional);
+}
+.focus-notice > span {
+  flex: 1;
+  min-width: 0;
+}
+.focus-notice .icon-btn {
+  flex: none;
+}
+
+.palette__warn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  background: color-mix(in oklab, var(--st-provisional) 8%, var(--card));
+  border-bottom: 1px solid var(--hair);
+}
+.palette__warn > svg {
+  color: var(--st-provisional);
+  flex: none;
+}
+.palette__warn > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.drawer__crumb {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--hair-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.drawer__crumb:hover,
+.drawer__crumb:focus-visible {
+  color: var(--ink);
+  text-decoration-color: currentColor;
 }

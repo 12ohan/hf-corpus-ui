@@ -3,10 +3,10 @@ import { Search, X } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
 import { fmtInt, fmtScore } from "../../lib/format";
 import { floorTo, PAIR_MODALITY_LABEL, PAIR_MODALITY_ORDER, pairModalityOf, type PairModality } from "../../lib/keys";
-import { useHashParam } from "../../lib/router";
+import { clearFocusParam, useFocusParam } from "../../lib/router";
 import { MODALITIES } from "../../theme/tokens";
 import type { MutualPairsFile } from "../../types/corpus";
-import { activate, Card, ErrorNote, Loading, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
+import { activate, Card, ErrorNote, FocusNotice, Loading, ModalityChip, mouseOnly, Segmented, useMediaQuery } from "../../components/primitives";
 import { SliceFigure, Stat } from "../../components/Slice";
 import { useRepoIndex } from "../../components/dossiers/shared";
 import { HUB_MIN, ResonanceNetwork, useAuthors } from "./ResonanceNetwork";
@@ -22,8 +22,8 @@ function Resonance({ d }: { d: MutualPairsFile }) {
   const authors = useAuthors(pairs);
   const idx = useRepoIndex();
   const narrow = useMediaQuery("(max-width: 1100px)");
-  const focusParam = useHashParam("focus");
-  const pairParam = useHashParam("pair");
+  const focus = useFocusParam("focus");
+  const pairParam = useFocusParam("pair").value; // legacy alias of `focus`
   const [mode, setMode] = useState<Mode>("all");
   const [slices, setSlices] = useState<Set<string>>(new Set());
   const simMin = floorTo(Math.min(...pairs.map((p) => p.sim)), 0.05);
@@ -33,6 +33,8 @@ function Resonance({ d }: { d: MutualPairsFile }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  /** The pair pinned from `?focus=` (null once the user selects, filters or clears: the pin is theirs then). */
+  const urlPin = useRef<number | null>(null);
 
   const sliceCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -77,38 +79,72 @@ function Resonance({ d }: { d: MutualPairsFile }) {
     setMinSim(simMin);
     setQ("");
   };
+  /** The user takes over: drop `?focus=` from the URL (replaceState) so a reload does not re-pin a stale pair. */
+  const takeOver = () => {
+    urlPin.current = null;
+    clearFocusParam("pair");
+  };
+  const user =
+    <A extends unknown[]>(fn: (...a: A) => void) =>
+    (...a: A) => {
+      takeOver();
+      fn(...a);
+    };
 
-  // `#/resonance?focus=<pair index>` (or `?pair=`) pins that pair and reveals its row.
+  // `#/resonance?focus=<pair index>` (or `?pair=`) pins that pair and reveals its row. Only a plain
+  // non-negative integer below the pair count is a target: an empty `?focus=` is no focus (never pair #0),
+  // anything else gets a notice and leaves the filters alone.
+  const raw = pairParam || focus.value || null;
+  const focusIdx = raw !== null && /^\d+$/.test(raw) && Number(raw) < pairs.length ? Number(raw) : null;
+  const badFocus = raw !== null && focusIdx === null ? raw : null;
   useEffect(() => {
-    const raw = pairParam ?? focusParam;
-    if (raw === null) return;
-    const i = Number(raw);
-    if (!Number.isInteger(i) || i < 0 || i >= pairs.length) return;
+    if (focusIdx === null) {
+      // No URL target (e.g. Back from `?focus=5`): release a pin that came from the URL.
+      const pin = urlPin.current;
+      urlPin.current = null;
+      if (pin !== null) setSelected((s) => (s === pin ? null : s));
+      if (badFocus !== null) window.scrollTo({ top: 0 });
+      return;
+    }
     reset();
-    setSelected(i);
+    setHovered(null);
+    setSelected(focusIdx);
+    urlPin.current = focusIdx;
     const order = [...pairs.keys()].sort((a, b) => pairs[b].sim - pairs[a].sim || pairs[a].mutual_rank - pairs[b].mutual_rank || a - b);
-    setLimit((l) => Math.max(l, order.indexOf(i) + 1));
+    setLimit((l) => Math.max(l, order.indexOf(focusIdx) + 1));
     requestAnimationFrame(() =>
-      document.getElementById(`pair-row-${i}`)?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }),
+      document.getElementById(`pair-row-${focusIdx}`)?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }),
     );
-  }, [pairParam, focusParam, pairs.length]);
+  }, [focusIdx, badFocus, focus.seq, pairs]);
+
+  // A pinned or hovered pair that the filters hide is no selection at all: otherwise every visible chord
+  // would be dimmed around an invisible one.
+  const activeSelected = selected !== null && visible.has(selected) ? selected : null;
+  const activeHovered = hovered !== null && visible.has(hovered) ? hovered : null;
+  useEffect(() => {
+    if (selected !== null && !visible.has(selected)) setSelected(null);
+    if (hovered !== null && !visible.has(hovered)) setHovered(null);
+  }, [visible, selected, hovered]);
 
   const select = (i: number, fromTable: boolean) => {
+    takeOver();
     setSelected(i);
     if (fromTable && narrow) panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
-  const panelIdx = hovered ?? selected;
-  const sliceToggle = (s: string) =>
+  const panelIdx = activeHovered ?? activeSelected;
+  const sliceToggle = user((s: string) =>
     setSlices((prev) => {
       const n = new Set(prev);
       if (n.has(s)) n.delete(s);
       else n.add(s);
       return n;
-    });
+    }),
+  );
   const groupCounts = MODALITIES.map((m) => [m, [...authors.values()].filter((a) => a.primary === m).length] as const).filter(([, n]) => n > 0);
 
   return (
     <>
+      {badFocus !== null && <FocusNotice what="pair index" value={badFocus} onDismiss={() => clearFocusParam("pair")} />}
       <Card id="pairs-slice-card" kicker="Exported slice vs corpus" title="Cross-author reciprocal component pairs" unit="pairs">
         <SliceFigure
           exported={d.exported_count}
@@ -130,7 +166,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
         <Segmented<Mode>
           label="Modality relation"
           value={mode}
-          onChange={setMode}
+          onChange={user(setMode)}
           testId="pair-mode"
           options={[
             { value: "all", label: <>All <span className="num">{fmtInt(pairs.length)}</span></> },
@@ -162,7 +198,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
             max={1}
             step={SIM_STEP}
             value={minSim}
-            onChange={(e) => setMinSim(Number(e.target.value))}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setMinSim(Number(e.target.value)))}
             aria-label="Minimum similarity"
             data-testid="pair-sim-slider"
           />
@@ -173,10 +209,25 @@ function Resonance({ d }: { d: MutualPairsFile }) {
         </label>
         <label className="search">
           <Search size={14} aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search author, qualname, repo…" aria-label="Search pairs" data-testid="pair-search" />
+          <input
+            value={q}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
+            placeholder="Search author, qualname, repo…"
+            aria-label="Search pairs"
+            data-testid="pair-search"
+          />
         </label>
         {active && (
-          <button type="button" className="reset-btn" onClick={reset} data-testid="pair-reset">
+          <button
+            type="button"
+            className="reset-btn"
+            onClick={user(() => {
+              reset();
+              setSelected(null);
+              setHovered(null);
+            })}
+            data-testid="pair-reset"
+          >
             <X size={12} aria-hidden /> Reset
           </button>
         )}
@@ -206,11 +257,15 @@ function Resonance({ d }: { d: MutualPairsFile }) {
               pairs={pairs}
               authors={authors}
               visible={visible}
-              selected={selected}
-              hovered={hovered}
+              selected={activeSelected}
+              hovered={activeHovered}
               onHover={setHovered}
               onSelect={(i) => select(i, false)}
-              onAuthor={(a) => setQ(a)}
+              onAuthor={user((a: string) => {
+                setQ(a);
+                setSelected(null);
+                setHovered(null);
+              })}
             />
             <div className="legend legend--wrap" aria-label="Legend: primary modality (authors)">
               {groupCounts.map(([m, n]) => (
@@ -226,8 +281,8 @@ function Resonance({ d }: { d: MutualPairsFile }) {
             <PairPanel
               p={panelIdx !== null ? pairs[panelIdx] : null}
               index={panelIdx}
-              mode={hovered !== null ? "hover" : "pinned"}
-              onClear={() => setSelected(null)}
+              mode={activeHovered !== null ? "hover" : "pinned"}
+              onClear={user(() => setSelected(null))}
             />
           </Card>
         </aside>
@@ -285,11 +340,11 @@ function Resonance({ d }: { d: MutualPairsFile }) {
                     <tr
                       key={i}
                       id={`pair-row-${i}`}
-                      className={`clickable ${selected === i ? "is-focus" : ""}`}
+                      className={`clickable ${activeSelected === i ? "is-focus" : ""}`}
                       data-testid="pair-row"
                       data-pair={i}
-                      onMouseEnter={() => setHovered(i)}
-                      onMouseLeave={() => setHovered(null)}
+                      onPointerEnter={mouseOnly(() => setHovered(i))}
+                      onPointerLeave={() => setHovered(null)}
                       {...activate(() => select(i, true))}
                     >
                       <td>
@@ -342,7 +397,7 @@ export default function ResonanceView() {
         </p>
       </header>
       {st.status === "loading" && <Loading label="mutual pairs" />}
-      {st.status === "error" && <ErrorNote error={st.error} />}
+      {st.status === "error" && <ErrorNote error={st.error} onRetry={st.retry} />}
       {st.status === "ready" && <Resonance d={st.data} />}
     </div>
   );

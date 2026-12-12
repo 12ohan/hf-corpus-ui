@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Boxes, FileCode2, FlaskConical, LayoutGrid, Network, ScrollText, Search, Waypoints } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AlertTriangle, Boxes, FileCode2, FlaskConical, LayoutGrid, Network, RotateCw, ScrollText, Search, Waypoints } from "lucide-react";
 import { ENTITY_FILES, isLoaded, load, peek, subscribe } from "../data/client";
 import { navigate, VIEWS } from "../lib/router";
 import { plain } from "../lib/format";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { useInspector, type InspectorItem } from "../state/inspector";
+import type { CorpusFileName } from "../types/corpus";
 import { InlineCode, StatusBadge } from "./primitives";
 
 type HitType = "view" | "mechanism" | "observation" | "niche" | "bundle" | "pair" | "code";
@@ -176,19 +178,41 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const { open: openInspector } = useInspector();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  /** Entity files whose last load failed, with the error message. */
+  const [failed, setFailed] = useState<ReadonlyMap<CorpusFileName, string>>(new Map());
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const version = useLoadedVersion();
-  const hydrated = ENTITY_FILES.every(isLoaded);
+
+  useFocusTrap(rootRef, open);
+
+  // Lazy hydration: entity files are only fetched once the palette is used. A failure never blocks the
+  // palette: whatever loaded is searchable, and the missing files are named with a Retry.
+  const hydrate = useCallback((files: readonly CorpusFileName[]) => {
+    setFailed((m) => {
+      const n = new Map(m);
+      files.forEach((f) => n.delete(f));
+      return n;
+    });
+    files.forEach((f) =>
+      void load(f).catch((err: unknown) =>
+        setFailed((m) => new Map(m).set(f, err instanceof Error ? err.message : String(err))),
+      ),
+    );
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
-    setQ("");
-    setActive(0);
-    // Lazy hydration: entity files are only fetched once the palette is used.
-    ENTITY_FILES.forEach((f) => void load(f).catch(() => undefined));
+    if (!open) {
+      // Reset on close, not on open: an open-time reset runs after the first paint and could wipe what the
+      // user already typed (⌘K comes from a window listener, so this effect is not flushed synchronously).
+      setQ("");
+      setActive(0);
+      return;
+    }
+    hydrate(ENTITY_FILES.filter((f) => !isLoaded(f)));
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [open]);
+  }, [open, hydrate]);
 
   const index = useMemo(() => buildIndex(openInspector, onClose), [openInspector, onClose, version]);
   const results = useMemo(() => search(index, q), [index, q]);
@@ -200,6 +224,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   if (!open) return null;
 
+  const loaded = ENTITY_FILES.filter((f) => isLoaded(f));
+  const failedFiles = ENTITY_FILES.filter((f) => !isLoaded(f) && failed.has(f));
+  const pending = ENTITY_FILES.length - loaded.length - failedFiles.length;
+
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -207,18 +235,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(0, a - 1));
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && e.target === inputRef.current) {
       e.preventDefault();
       results[active]?.run();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
     }
+    // Escape is handled once, by the app shell's modal stack.
   };
 
-  let lastType: HitType | null = null;
+  // Contiguous runs of one entity type become labelled groups inside the listbox.
+  const groups: { type: HitType; items: { r: Entry; i: number }[] }[] = [];
+  results.forEach((r, i) => {
+    const g = groups[groups.length - 1];
+    if (g && g.type === r.type) g.items.push({ r, i });
+    else groups.push({ type: r.type, items: [{ r, i }] });
+  });
+
   return (
-    <div className="palette-root" data-testid="palette">
+    <div className="palette-root" data-testid="palette" ref={rootRef}>
       <div className="palette-backdrop" onClick={onClose} />
       <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey}>
         <div className="palette__input">
@@ -237,47 +270,79 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           />
           <kbd>esc</kbd>
         </div>
-        <div className="palette__status" data-testid="palette-status">
-          {hydrated ? (
+        <div className="palette__status" data-testid="palette-status" data-state={pending ? "hydrating" : failedFiles.length ? "partial" : "ready"}>
+          {pending > 0 ? (
+            <>
+              Hydrating entity indexes… <span className="num">{loaded.length}</span> of <span className="num">{ENTITY_FILES.length}</span> files
+            </>
+          ) : failedFiles.length ? (
+            <>
+              Partial index: <span className="num">{index.length.toLocaleString("en-US")}</span> entries from{" "}
+              <span className="num">{loaded.length}</span> of <span className="num">{ENTITY_FILES.length}</span> entity files
+            </>
+          ) : (
             <>
               Indexed <span className="num">{index.length.toLocaleString("en-US")}</span> entries
             </>
-          ) : (
-            <>Hydrating entity indexes…</>
           )}
         </div>
-        <div className="palette__list" id="palette-list" role="listbox" ref={listRef}>
-          {results.length === 0 && <div className="palette__empty">No matches.</div>}
-          {results.map((r, i) => {
-            const header = r.type !== lastType;
-            lastType = r.type;
-            const Icon = TYPE_ICON[r.type];
-            return (
-              <div key={r.key}>
-                {header && <div className="palette__group">{TYPE_LABEL[r.type]}</div>}
-                <div
-                  id={`pal-${i}`}
-                  data-idx={i}
-                  role="option"
-                  aria-selected={i === active}
-                  className={`palette__item ${i === active ? "is-active" : ""}`}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => r.run()}
-                  data-testid="palette-item"
-                  data-type={r.type}
-                >
-                  <Icon size={14} className="palette__icon" aria-hidden />
-                  <div className="palette__txt">
-                    <div className="palette__title" title={plain(r.title)}>
-                      <InlineCode text={r.title} />
-                    </div>
-                    <div className="palette__sub">{r.sub}</div>
-                  </div>
-                  {r.status !== undefined && <StatusBadge status={r.status} />}
-                </div>
+        {failedFiles.length > 0 && (
+          <div className="palette__warn" role="status" data-testid="palette-warning" data-failed={failedFiles.join(" ")}>
+            <AlertTriangle size={13} aria-hidden />
+            <span>
+              Not searchable yet:{" "}
+              {failedFiles.map((f, i) => (
+                <span key={f} title={failed.get(f)}>
+                  {i > 0 && ", "}
+                  <code>{f}.json</code>
+                </span>
+              ))}{" "}
+              failed to load. Everything else is searchable.
+            </span>
+            <button type="button" className="retry-btn" onClick={() => hydrate(failedFiles)} data-testid="palette-retry">
+              <RotateCw size={12} aria-hidden /> Retry
+            </button>
+          </div>
+        )}
+        <div className="palette__list" id="palette-list" role="listbox" aria-label="Results" ref={listRef}>
+          {results.length === 0 && (
+            <div className="palette__empty" role="presentation">
+              No matches.
+            </div>
+          )}
+          {groups.map((g) => (
+            <div key={`${g.type}-${g.items[0].i}`} role="group" aria-labelledby={`pal-g-${g.type}`} data-testid="palette-group" data-type={g.type}>
+              <div className="palette__group" id={`pal-g-${g.type}`} role="presentation">
+                {TYPE_LABEL[g.type]}
               </div>
-            );
-          })}
+              {g.items.map(({ r, i }) => {
+                const Icon = TYPE_ICON[r.type];
+                return (
+                  <div
+                    key={r.key}
+                    id={`pal-${i}`}
+                    data-idx={i}
+                    role="option"
+                    aria-selected={i === active}
+                    className={`palette__item ${i === active ? "is-active" : ""}`}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => r.run()}
+                    data-testid="palette-item"
+                    data-type={r.type}
+                  >
+                    <Icon size={14} className="palette__icon" aria-hidden />
+                    <div className="palette__txt">
+                      <div className="palette__title" title={plain(r.title)}>
+                        <InlineCode text={r.title} />
+                      </div>
+                      <div className="palette__sub">{r.sub}</div>
+                    </div>
+                    {r.status !== undefined && <StatusBadge status={r.status} />}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <div className="palette__foot">
           <span>

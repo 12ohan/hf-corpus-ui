@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Boxes, ChevronDown, FileCode2, Search } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
 import { fmtInt, fmtPct, fmtScore, pctOf, utf8Bytes } from "../../lib/format";
@@ -265,6 +265,14 @@ function Inspector({ d }: { d: CodeSamplesFile }) {
     });
   }, [samples, q, mod]);
 
+  // Arriving with `?sha=` from another view: the shell leaves the scroll position to the view, and the file
+  // is the top of this one.
+  const arrivedWithSha = useRef(want !== null);
+  useEffect(() => {
+    // Only on arrival; picking another file keeps the reader where they are.
+    if (arrivedWithSha.current) window.scrollTo({ top: 0 });
+  }, []);
+
   const pick = (s: CodeSample) => {
     setPickerOpen(false);
     navigate("code", { sha: s.file_sha256 });
@@ -375,7 +383,7 @@ export default function CodeView() {
         </p>
       </header>
       {st.status === "loading" && <Loading label="code samples" />}
-      {st.status === "error" && <ErrorNote error={st.error} />}
+      {st.status === "error" && <ErrorNote error={st.error} onRetry={st.retry} />}
       {st.status === "ready" && <Inspector d={st.data} />}
     </div>
   );

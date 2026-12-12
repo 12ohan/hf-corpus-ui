@@ -3,10 +3,10 @@ import { AlertTriangle, Search, X } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
 import { fmtInt, fmtPct, pctOf } from "../../lib/format";
 import { errataIds, isSuperseded, untaggedReadout } from "../../lib/ledger";
-import { useHashParam } from "../../lib/router";
+import { clearFocusParam, clearingFocus, useFocusParam } from "../../lib/router";
 import { STATUS_ORDER, statusVar } from "../../theme/tokens";
 import type { Observation, ObservationsFile } from "../../types/corpus";
-import { activate, Card, ErrorNote, InlineCode, Loading, Segmented, StatusBadge, Tooltip, useMeasure, useTip } from "../../components/primitives";
+import { activate, Card, ErrorNote, FocusNotice, InlineCode, Loading, Segmented, StatusBadge, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { StatusTransition } from "../../components/dossiers/ObservationDossier";
 import { useInspector } from "../../state/inspector";
 
@@ -214,7 +214,7 @@ function countBy(xs: Observation[], key: (o: Observation) => string): [string, n
 }
 
 function Ledger({ d }: { d: ObservationsFile }) {
-  const focus = useHashParam("focus");
+  const { value: focusParam, seq: focusSeq } = useFocusParam();
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
   const [errataOnly, setErrataOnly] = useState(false);
   const [claim, setClaim] = useState("");
@@ -266,31 +266,41 @@ function Ledger({ d }: { d: ObservationsFile }) {
     setSortMode("ledger");
   };
   const active = statuses.size > 0 || errataOnly || claim || unit || reviewer || q || sortMode !== "ledger";
-  const toggle = (s: string) =>
+  const user = clearingFocus; // user filters/sorts/resets drop `?focus=` (replaceState)
+  const toggle = user((s: string) =>
     setStatuses((prev) => {
       const n = new Set(prev);
       if (n.has(s)) n.delete(s);
       else n.add(s);
       return n;
-    });
+    }),
+  );
 
+  // `?focus=<obs_id>`: only an observation in the ledger is a target; an unknown id gets a notice and the
+  // filters stay as they are. A repeated "Open in tab" for the same hash reveals the row again.
+  const focus = focusParam && obs.some((o) => o.obs_id === focusParam) ? focusParam : null;
+  const badFocus = focusParam && !focus ? focusParam : null;
   useEffect(() => {
-    if (!focus) return;
+    if (!focus) {
+      if (badFocus) window.scrollTo({ top: 0 });
+      return;
+    }
     reset();
     requestAnimationFrame(() =>
       document.getElementById(`obs-${focus}`)?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }),
     );
-  }, [focus]);
+  }, [focus, badFocus, focusSeq]);
 
   return (
     <>
+      {badFocus && <FocusNotice what="observation" value={badFocus} onDismiss={() => clearFocusParam()} />}
       <StatusStrip d={d} selected={statuses} onToggle={toggle} />
       <div className="filterbar" data-testid="ledger-filters">
         <button
           type="button"
           className={`errata-pill ${errataOnly ? "is-on" : ""}`}
           aria-pressed={errataOnly}
-          onClick={() => setErrataOnly((v) => !v)}
+          onClick={user(() => setErrataOnly((v) => !v))}
           data-testid="errata-pill"
         >
           <AlertTriangle size={13} aria-hidden /> v1.0.1 Errata &amp; Contested/Refuted
@@ -311,16 +321,22 @@ function Ledger({ d }: { d: ObservationsFile }) {
             </button>
           ))}
         </div>
-        <Select label="effective_claim_type" value={claim} onChange={setClaim} options={claims} testId="ledger-claim" />
-        <Select label="unit_of_analysis" value={unit} onChange={setUnit} options={units} testId="ledger-unit" />
-        <Select label="reviewer" value={reviewer} onChange={setReviewer} options={reviewers} testId="ledger-reviewer" />
+        <Select label="effective_claim_type" value={claim} onChange={user(setClaim)} options={claims} testId="ledger-claim" />
+        <Select label="unit_of_analysis" value={unit} onChange={user(setUnit)} options={units} testId="ledger-unit" />
+        <Select label="reviewer" value={reviewer} onChange={user(setReviewer)} options={reviewers} testId="ledger-reviewer" />
         <label className="search">
           <Search size={14} aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search id, title, summary, repo…" aria-label="Search observations" data-testid="ledger-search" />
+          <input
+            value={q}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
+            placeholder="Search id, title, summary, repo…"
+            aria-label="Search observations"
+            data-testid="ledger-search"
+          />
         </label>
 
         {active && (
-          <button type="button" className="reset-btn" onClick={reset} data-testid="ledger-reset">
+          <button type="button" className="reset-btn" onClick={user(reset)} data-testid="ledger-reset">
             <X size={12} aria-hidden /> Reset
           </button>
         )}
@@ -340,7 +356,7 @@ function Ledger({ d }: { d: ObservationsFile }) {
             <Segmented<SortMode>
               label="Sort observations"
               value={sortMode}
-              onChange={setSortMode}
+              onChange={user(setSortMode)}
               testId="ledger-sort"
               options={[
                 { value: "ledger", label: "Ledger order" },
@@ -387,7 +403,7 @@ export default function LedgerView() {
         </p>
       </header>
       {st.status === "loading" && <Loading label="observations" />}
-      {st.status === "error" && <ErrorNote error={st.error} />}
+      {st.status === "error" && <ErrorNote error={st.error} onRetry={st.retry} />}
       {st.status === "ready" && <Ledger d={st.data} />}
     </div>
   );

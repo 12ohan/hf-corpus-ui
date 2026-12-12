@@ -13,6 +13,7 @@ import { ObservationDossier } from "./dossiers/ObservationDossier";
 import { NicheDossier } from "./dossiers/NicheDossier";
 import { BundleDossier } from "./dossiers/BundleDossier";
 import { PairPanel } from "../views/resonance/PairPanel";
+import { useFocusTrap } from "../lib/useFocusTrap";
 
 function CodeSampleActions({ c }: { c: CodeSample }) {
   const idx = useRepoIndex();
@@ -372,28 +373,14 @@ function render(item: InspectorItem): { kicker: string; title: ReactNode; unit: 
 }
 
 export function InspectorDrawer() {
-  const { item, stack, close, back } = useInspector();
+  const { item, stack, close, back, jump } = useInspector();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const lastFocus = useRef<Element | null>(null);
   const isOpen = item !== null;
 
-  // Focus management: remember the opener on open, restore it on close.
-  useEffect(() => {
-    if (!isOpen) return;
-    lastFocus.current = document.activeElement;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      const lf = lastFocus.current;
-      if (lf instanceof HTMLElement || lf instanceof SVGElement) lf.focus({ preventScroll: true });
-    };
-  }, [isOpen, close]);
+  // Modal focus: Tab stays in the drawer, the page behind is inert, focus returns to the opener on close.
+  // Escape is handled once, by the app shell's modal stack (palette first, then this drawer).
+  useFocusTrap(rootRef, isOpen);
 
   // Each history step starts at the top of the drawer.
   useEffect(() => {
@@ -407,7 +394,7 @@ export function InspectorDrawer() {
   const prev = stack.length > 1 ? stack[stack.length - 2] : null;
   const tab = tabTarget(item);
   return (
-    <div className="drawer-root" data-testid="inspector" data-kind={item.kind} data-depth={stack.length}>
+    <div className="drawer-root" data-testid="inspector" data-kind={item.kind} data-depth={stack.length} ref={rootRef}>
       <div className="drawer-backdrop" data-testid="inspector-backdrop" onClick={close} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label="Detail inspector" ref={panelRef} tabIndex={-1}>
         <div className="drawer__nav">
@@ -440,11 +427,26 @@ export function InspectorDrawer() {
         </div>
         {stack.length > 1 && (
           <ol className="drawer__crumbs" aria-label="Inspector history" data-testid="inspector-crumbs">
-            {stack.map((s, i) => (
-              <li key={i} className={i === stack.length - 1 ? "is-current" : ""}>
-                {itemLabel(s)}
-              </li>
-            ))}
+            {stack.map((s, i) =>
+              i === stack.length - 1 ? (
+                <li key={i} className="is-current" aria-current="step" data-testid="inspector-crumb" data-depth={i + 1}>
+                  {itemLabel(s)}
+                </li>
+              ) : (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className="drawer__crumb"
+                    onClick={() => jump(i)}
+                    title={`Back to ${itemLabel(s)}`}
+                    data-testid="inspector-crumb"
+                    data-depth={i + 1}
+                  >
+                    {itemLabel(s)}
+                  </button>
+                </li>
+              ),
+            )}
           </ol>
         )}
         <header className="drawer__head">

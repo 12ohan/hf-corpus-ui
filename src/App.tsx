@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from "react";
 import {
   Boxes,
   FileCode2,
@@ -19,16 +19,35 @@ import { InspectorProvider, useInspector } from "./state/inspector";
 import { THEME_STORAGE_KEY } from "./theme/tokens";
 import { CommandPalette } from "./components/CommandPalette";
 import { InspectorDrawer } from "./components/Inspector";
-import { Loading } from "./components/primitives";
+import { ErrorBoundary, Loading, useMediaQuery } from "./components/primitives";
+import { useFocusTrap } from "./lib/useFocusTrap";
 import Overview from "./views/Overview";
 
-const Views = {
-  mechanisms: lazy(() => import("./views/mechanisms/MechanismsView")),
-  ledger: lazy(() => import("./views/ledger/LedgerView")),
-  niches: lazy(() => import("./views/niches/NichesView")),
-  resonance: lazy(() => import("./views/resonance/ResonanceView")),
-  code: lazy(() => import("./views/code/CodeView")),
+const LOADERS = {
+  mechanisms: () => import("./views/mechanisms/MechanismsView"),
+  ledger: () => import("./views/ledger/LedgerView"),
+  niches: () => import("./views/niches/NichesView"),
+  resonance: () => import("./views/resonance/ResonanceView"),
+  code: () => import("./views/code/CodeView"),
 } as const;
+type LazyId = keyof typeof LOADERS;
+
+/**
+ * One React.lazy per view, re-created on "Try again": a lazy component keeps a failed import forever, so a
+ * dropped chunk request could otherwise never be retried without a full reload.
+ */
+const lazyViews = new Map<LazyId, LazyExoticComponent<ComponentType>>();
+function lazyView(id: LazyId, fresh = false): LazyExoticComponent<ComponentType> {
+  let v = lazyViews.get(id);
+  if (!v || fresh) {
+    v = lazy(LOADERS[id]);
+    lazyViews.set(id, v);
+  }
+  return v;
+}
+
+/** `?focus=`, `?pair=` or `?sha=` with a value: the view scrolls to its target itself. */
+const hasFocusTarget = (hash: string) => /[?&](focus|pair|sha)=[^&]/.test(hash);
 
 const ICONS: Record<ViewId, typeof Gauge> = {
   overview: Gauge,
@@ -76,8 +95,18 @@ function Shell() {
   const [theme, toggleTheme] = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const { item: inspectorItem } = useInspector();
+  const [viewAttempt, setViewAttempt] = useState(0);
+  const { item: inspectorItem, close: closeInspector } = useInspector();
+  const mobileNav = useMediaQuery("(max-width: 900px)");
+  const railRef = useRef<HTMLElement | null>(null);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
+  /** Opening the palette always closes the mobile rail (one modal at a time, focus handed over cleanly). */
+  const openPalette = useCallback(() => {
+    setNavOpen(false);
+    setPaletteOpen(true);
+  }, []);
+
+  useFocusTrap(railRef, navOpen && mobileNav);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,25 +114,38 @@ function Shell() {
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        if (paletteOpen) setPaletteOpen(false);
+        else openPalette();
       } else if (e.key === "/" && !typing && !paletteOpen) {
         e.preventDefault();
-        setPaletteOpen(true);
-      } else if (e.key === "Escape" && navOpen && !inspectorItem) {
-        setNavOpen(false);
+        openPalette();
+      } else if (e.key === "Escape") {
+        // One Escape closes exactly one layer, top-most first: palette, then inspector, then the mobile rail.
+        if (paletteOpen) setPaletteOpen(false);
+        else if (inspectorItem) closeInspector();
+        else if (navOpen) setNavOpen(false);
+        else return;
+        e.preventDefault();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [paletteOpen, navOpen, inspectorItem]);
+  }, [paletteOpen, navOpen, inspectorItem, closeInspector, openPalette]);
 
+  // A new view (link, Back/Forward, ⌘K view jump): close the rail and the inspector; start at the top unless
+  // the view is about to reveal a `?focus=` / `?sha=` target (scrolling here would race it back to 0).
   useEffect(() => {
     setNavOpen(false);
-    window.scrollTo({ top: 0 });
-  }, [route]);
+    closeInspector();
+    if (!hasFocusTarget(window.location.hash)) window.scrollTo({ top: 0 });
+  }, [route, closeInspector]);
 
   const view = VIEWS.find((v) => v.id === route) ?? VIEWS[0];
-  const LazyView = route === "overview" ? null : Views[route];
+  const LazyView = route === "overview" ? null : lazyView(route);
+  const retryView = () => {
+    if (route !== "overview") lazyView(route, true);
+    setViewAttempt((a) => a + 1);
+  };
 
   return (
     <div className="app">
@@ -113,6 +155,7 @@ function Shell() {
           className="icon-btn"
           aria-label="Open navigation"
           aria-expanded={navOpen}
+          aria-controls="primary-nav"
           onClick={() => setNavOpen(true)}
           data-testid="nav-open"
         >
@@ -125,7 +168,7 @@ function Shell() {
           type="button"
           className="icon-btn"
           aria-label="Open command palette"
-          onClick={() => setPaletteOpen(true)}
+          onClick={openPalette}
           data-testid="palette-trigger-mobile"
         >
           <Search size={18} />
@@ -136,8 +179,17 @@ function Shell() {
         className={`rail-backdrop ${navOpen ? "is-open" : ""}`}
         onClick={() => setNavOpen(false)}
         aria-hidden
+        data-trap-ignore
       />
-      <nav className={`rail ${navOpen ? "is-open" : ""}`} aria-label="Primary" data-testid="rail">
+      <nav
+        ref={railRef}
+        id="primary-nav"
+        className={`rail ${navOpen ? "is-open" : ""}`}
+        aria-label="Primary"
+        role={mobileNav ? "dialog" : undefined}
+        aria-modal={mobileNav ? true : undefined}
+        data-testid="rail"
+      >
         <div className="rail__top">
           <h1 className="wordmark">
             HF-Corpus <span className="wordmark__atlas">Atlas</span>
@@ -153,7 +205,7 @@ function Shell() {
         </div>
         <p className="rail__tag">Architectural research workbench</p>
         <SnapshotMeta />
-        <button type="button" className="cmdk" onClick={() => setPaletteOpen(true)} data-testid="palette-trigger">
+        <button type="button" className="cmdk" onClick={openPalette} data-testid="palette-trigger">
           <Search size={14} aria-hidden />
           <span>Search…</span>
           <kbd>⌘K</kbd>
@@ -186,16 +238,18 @@ function Shell() {
         </div>
       </nav>
 
-      <main className="main" id="main" data-view={route}>
-        {route === "overview" ? (
-          <Overview />
-        ) : (
-          LazyView && (
-            <Suspense fallback={<Loading label={view.short} />}>
-              <LazyView />
-            </Suspense>
-          )
-        )}
+      <main className="main" id="main" data-view={route} tabIndex={-1}>
+        <ErrorBoundary resetKey={`${route}:${viewAttempt}`} label={view.short} onRetry={retryView}>
+          {route === "overview" ? (
+            <Overview />
+          ) : (
+            LazyView && (
+              <Suspense fallback={<Loading label={view.short} />}>
+                <LazyView />
+              </Suspense>
+            )
+          )}
+        </ErrorBoundary>
       </main>
 
       <CommandPalette open={paletteOpen} onClose={closePalette} />

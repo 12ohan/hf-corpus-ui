@@ -12,7 +12,7 @@ import { findStage, hubStage } from "./overview/derive";
 export default function Overview() {
   const st = useCorpusFile("corpus_summary");
   if (st.status === "loading") return <Loading label="corpus summary" />;
-  if (st.status === "error") return <ErrorNote error={st.error} />;
+  if (st.status === "error") return <ErrorNote error={st.error} onRetry={st.retry} />;
   const s = st.data;
   const hub = hubStage(s);
   const collected = findStage(s, "fetch_status='ok'");

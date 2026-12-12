@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { MutualPair } from "../../types/corpus";
 import { fmtInt, fmtScore } from "../../lib/format";
 import { modalityVar } from "../../theme/tokens";
-import { ModalityChip, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
+import { ModalityChip, mouseOnly, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
 import { arcPath, buildAuthors, chordPath, layoutRing, type AuthorInfo } from "./layout";
 import { PAIR_MODALITY_LABEL, pairModalityOf } from "../../lib/keys";
 
@@ -172,13 +172,18 @@ export function ResonanceNetwork({
                 className="res-hit"
                 data-testid="res-chord-hit"
                 data-pair={c.i}
-                onMouseEnter={() => onHover(c.i)}
-                onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, content: <ChordTip p={c.p} /> })}
-                onMouseLeave={() => {
+                onPointerEnter={mouseOnly(() => onHover(c.i))}
+                onPointerMove={(e) => {
+                  if (e.pointerType === "mouse") setTip({ x: e.clientX, y: e.clientY, content: <ChordTip p={c.p} /> });
+                }}
+                onPointerLeave={() => {
                   setTip(null);
                   onHover(null);
                 }}
-                onClick={() => onSelect(c.i)}
+                onClick={() => {
+                  setTip(null);
+                  onSelect(c.i);
+                }}
               />
             ))}
           </g>
@@ -196,13 +201,18 @@ export function ResonanceNetwork({
                   data-testid="res-node"
                   data-author={n.author}
                   data-degree={n.degree}
-                  onMouseEnter={() => setHAuthor(n.author)}
-                  onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, content: <NodeTip a={n} /> })}
-                  onMouseLeave={() => {
+                  onPointerEnter={mouseOnly(() => setHAuthor(n.author))}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === "mouse") setTip({ x: e.clientX, y: e.clientY, content: <NodeTip a={n} /> });
+                  }}
+                  onPointerLeave={() => {
                     setTip(null);
                     setHAuthor(null);
                   }}
-                  onClick={() => onAuthor(n.author)}
+                  onClick={() => {
+                    setTip(null);
+                    onAuthor(n.author);
+                  }}
                 />
               );
             })}

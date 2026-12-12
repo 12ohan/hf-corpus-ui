@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { AlertTriangle, RotateCw, X } from "lucide-react";
 import { splitBackticks } from "../lib/format";
+import { useInspectorOpen } from "../state/inspector";
+import { isRestoringFocus } from "../lib/useFocusTrap";
 import { statusFamily, statusVar, modalityVar } from "../theme/tokens";
 
 /** Renders inline-backtick labels as text + <code> spans. Never shows raw backticks. */
@@ -187,13 +190,48 @@ export function Tooltip({ tip }: { tip: TipState | null }) {
   );
 }
 
-/** Tooltip helpers for chart marks (mouse + keyboard focus). */
+let touchFocusUntil = 0;
+if (typeof document !== "undefined")
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType !== "mouse") touchFocusUntil = performance.now() + 800;
+    },
+    true,
+  );
+
+/**
+ * Whether a focus event should show the hover affordances (tooltip, highlight) of a chart mark: yes for keyboard
+ * focus; no when a touch/pen tap focused the mark, or when a closing modal handed focus back to it.
+ */
+export function focusShowsHover(): boolean {
+  return !isRestoringFocus() && performance.now() > touchFocusUntil;
+}
+
+/** Wrap a hover handler so it runs for a real mouse only (touch/pen taps would leave a stuck hover state). */
+export function mouseOnly(fn: () => void) {
+  return (e: React.PointerEvent<Element>) => {
+    if (e.pointerType === "mouse") fn();
+  };
+}
+
+/**
+ * Tooltip helpers for chart marks: mouse hover (pointerType "mouse" only) and keyboard focus. The tip is
+ * cleared whenever the Detail Inspector opens, so a click that opens it never leaves a tooltip behind.
+ */
 export function useTip() {
   const [tip, setTip] = useState<TipState | null>(null);
+  const inspectorOpen = useInspectorOpen();
+  useEffect(() => {
+    if (inspectorOpen) setTip(null);
+  }, [inspectorOpen]);
   const bind = (content: () => ReactNode) => ({
-    onMouseMove: (e: React.MouseEvent) => setTip({ x: e.clientX, y: e.clientY, content: content() }),
-    onMouseLeave: () => setTip(null),
+    onPointerMove: (e: React.PointerEvent<Element>) => {
+      if (e.pointerType === "mouse") setTip({ x: e.clientX, y: e.clientY, content: content() });
+    },
+    onPointerLeave: () => setTip(null),
     onFocus: (e: React.FocusEvent<Element>) => {
+      if (!focusShowsHover()) return;
       const r = e.currentTarget.getBoundingClientRect();
       setTip({ x: r.left + r.width / 2, y: r.top + r.height / 2, content: content() });
     },
@@ -226,8 +264,99 @@ export function Loading({ label }: { label: string }) {
   );
 }
 
-export function ErrorNote({ error }: { error: string }) {
-  return <div className="error-note">{error}</div>;
+export function ErrorNote({ error, onRetry }: { error: string; onRetry?: () => void }) {
+  return (
+    <div className="error-note" role="alert" data-testid="error-note">
+      <span className="error-note__msg">{error}</span>
+      {onRetry && (
+        <button type="button" className="retry-btn" onClick={onRetry} data-testid="error-retry">
+          <RotateCw size={12} aria-hidden /> Retry
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A `?focus=` value that names nothing in the export: say so, leave the user's filters alone. */
+export function FocusNotice({ what, value, onDismiss }: { what: string; value: string; onDismiss: () => void }) {
+  return (
+    <div className="focus-notice" role="status" data-testid="focus-notice" data-focus={value}>
+      <AlertTriangle size={14} aria-hidden />
+      <span>
+        No {what} matches <code>?focus={value}</code> in this export. Nothing is highlighted and your filters are unchanged.
+      </span>
+      <button type="button" className="icon-btn icon-btn--sm" aria-label="Dismiss notice" onClick={onDismiss} data-testid="focus-notice-dismiss">
+        <X size={13} />
+      </button>
+    </div>
+  );
+}
+
+const CHUNK_ERROR =
+  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading (CSS )?chunk \S+ failed/i;
+
+/** A lazy view's code file failed to download (connection drop, or a deploy replaced the hashed chunk). */
+export function isChunkLoadError(e: unknown): boolean {
+  return e instanceof Error && (e.name === "ChunkLoadError" || CHUNK_ERROR.test(e.message));
+}
+
+interface BoundaryProps {
+  children: ReactNode;
+  /** Changing it (e.g. the route) clears a caught error. */
+  resetKey: string;
+  /** Called by "Try again" before re-rendering, e.g. to re-create a lazy component whose import failed. */
+  onRetry?: () => void;
+  label: string;
+}
+
+/** Catches render errors and failed lazy chunks for one view, with "Try again" and "Reload". */
+export class ErrorBoundary extends Component<BoundaryProps, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: unknown): { error: Error } {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    // Keep the trace for whoever opens the console; the fallback below carries the message.
+    console.warn(`[${this.props.label}]`, error, info.componentStack);
+  }
+
+  componentDidUpdate(prev: BoundaryProps) {
+    if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
+  }
+
+  private retry = () => {
+    this.props.onRetry?.();
+    this.setState({ error: null });
+  };
+
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    const chunk = isChunkLoadError(error);
+    return (
+      <div className="error-boundary" role="alert" data-testid="error-boundary" data-chunk={chunk ? "1" : "0"}>
+        <div className="error-boundary__t">
+          <AlertTriangle size={16} aria-hidden /> {chunk ? `${this.props.label} could not be loaded` : `${this.props.label} hit an error`}
+        </div>
+        <p>
+          {chunk
+            ? "Part of the app failed to download: the connection dropped, or the site was updated after this page was opened. Try again, or reload to fetch the current version."
+            : "Something went wrong while rendering this view. The other views are unaffected."}
+        </p>
+        <code className="error-boundary__msg">{error.message}</code>
+        <div className="error-boundary__actions">
+          <button type="button" className="retry-btn" onClick={this.retry} data-testid="error-boundary-retry">
+            <RotateCw size={12} aria-hidden /> Try again
+          </button>
+          <button type="button" className="retry-btn" onClick={() => window.location.reload()} data-testid="error-boundary-reload">
+            Reload
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
 
 export function useMediaQuery(q: string): boolean {

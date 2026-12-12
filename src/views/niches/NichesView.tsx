@@ -1,6 +1,6 @@
 import { Boxes, Waypoints } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
-import { navigate, useHashParam } from "../../lib/router";
+import { navigate, useFocusParam, useHashParam } from "../../lib/router";
 import { ErrorNote, Loading } from "../../components/primitives";
 import { NicheExplorer } from "./NicheExplorer";
 import { BundleExplorer } from "./BundleExplorer";
@@ -8,38 +8,40 @@ import { BundleExplorer } from "./BundleExplorer";
 type Sub = "niches" | "bundles";
 
 /** Sub-tab from the hash: explicit `tab`, else a bundle-id focus (no `:`) opens Bundles. */
-function useSub(): { sub: Sub; focus: string | null } {
+function useSub(): { sub: Sub; focus: string | null; focusSeq: number } {
   const tab = useHashParam("tab");
-  const focus = useHashParam("focus");
+  const { value, seq } = useFocusParam();
+  const focus = value || null;
   const sub: Sub = tab === "bundles" || tab === "niches" ? tab : focus && !focus.includes(":") ? "bundles" : "niches";
-  return { sub, focus };
+  return { sub, focus, focusSeq: seq };
 }
 
-function Niches({ focus }: { focus: string | null }) {
+function Niches({ focus, focusSeq }: { focus: string | null; focusSeq: number }) {
   const st = useCorpusFile("niches");
   if (st.status === "loading") return <Loading label="niches" />;
-  if (st.status === "error") return <ErrorNote error={st.error} />;
-  return <NicheExplorer d={st.data} focus={focus} />;
+  if (st.status === "error") return <ErrorNote error={st.error} onRetry={st.retry} />;
+  return <NicheExplorer d={st.data} focus={focus} focusSeq={focusSeq} />;
 }
 
-function Bundles({ focus }: { focus: string | null }) {
+function Bundles({ focus, focusSeq }: { focus: string | null; focusSeq: number }) {
   const st = useCorpusFile("bundles");
   const code = useCorpusFile("code_samples");
   const sum = useCorpusFile("corpus_summary");
   if (st.status === "loading" || code.status === "loading") return <Loading label="bundles" />;
-  if (st.status === "error") return <ErrorNote error={st.error} />;
+  if (st.status === "error") return <ErrorNote error={st.error} onRetry={st.retry} />;
   return (
     <BundleExplorer
       d={st.data}
       code={code.status === "ready" ? code.data : null}
       summary={sum.status === "ready" ? sum.data : null}
       focus={focus}
+      focusSeq={focusSeq}
     />
   );
 }
 
 export default function NichesView() {
-  const { sub, focus } = useSub();
+  const { sub, focus, focusSeq } = useSub();
   const tabs: { id: Sub; label: string; icon: typeof Boxes; file: string }[] = [
     { id: "niches", label: "Niches", icon: Waypoints, file: "niches.json" },
     { id: "bundles", label: "Bundles", icon: Boxes, file: "bundles.json" },
@@ -74,7 +76,7 @@ export default function NichesView() {
           );
         })}
       </div>
-      {sub === "niches" ? <Niches focus={focus} /> : <Bundles focus={focus} />}
+      {sub === "niches" ? <Niches focus={focus} focusSeq={focusSeq} /> : <Bundles focus={focus} focusSeq={focusSeq} />}
     </div>
   );
 }

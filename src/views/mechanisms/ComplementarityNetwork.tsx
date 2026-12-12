@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Mechanism } from "../../types/corpus";
 import { fmtInt } from "../../lib/format";
 import { statusVar, STATUS_ORDER } from "../../theme/tokens";
-import { activate, Card, InlineCode, StatusBadge, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
+import { activate, Card, focusShowsHover, InlineCode, mouseOnly, StatusBadge, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 
 interface Edge {
@@ -68,9 +68,18 @@ function orderNodes(mechs: Mechanism[], edges: Edge[]): string[] {
 export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[]; matches: Set<string> }) {
   const [ref, w] = useMeasure<HTMLDivElement>();
   const [hover, setHover] = useState<Hover>(null);
-  const { tip, bind } = useTip();
-  const { open } = useInspector();
+  const { tip, setTip, bind } = useTip();
+  const { open: openInspector, item: inspectorItem } = useInspector();
   const wide = useMediaQuery("(min-width: 1100px)");
+  // Clicking a mark opens the inspector: drop hover + tip so neither is left behind (touch has no "leave").
+  const open = (it: Parameters<typeof openInspector>[0]) => {
+    setHover(null);
+    setTip(null);
+    openInspector(it);
+  };
+  useEffect(() => {
+    if (inspectorItem) setHover(null);
+  }, [inspectorItem]);
 
   const byId = useMemo(() => new Map(mechs.map((m) => [m.mechanism_id, m])), [mechs]);
   const edges = useMemo<Edge[]>(() => {
@@ -164,9 +173,9 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
               <button
                 type="button"
                 className={`edge-row ${lit?.es.has(e.key) ? "is-lit" : ""} ${dim ? "is-dim" : ""}`}
-                onMouseEnter={() => setHover({ type: "edge", key: e.key })}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover({ type: "edge", key: e.key })}
+                onPointerEnter={mouseOnly(() => setHover({ type: "edge", key: e.key }))}
+                onPointerLeave={() => setHover(null)}
+                onFocus={() => focusShowsHover() && setHover({ type: "edge", key: e.key })}
                 onBlur={() => setHover(null)}
                 onClick={() => open({ kind: "mechanism", item: e.src })}
               >
@@ -236,14 +245,14 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
                       {...(() => {
                         const bnd = bind(() => edgeTip(e));
                         return {
-                          onMouseMove: bnd.onMouseMove,
-                          onMouseEnter: () => setHover({ type: "edge", key: e.key }),
-                          onMouseLeave: () => {
+                          onPointerMove: bnd.onPointerMove,
+                          onPointerEnter: mouseOnly(() => setHover({ type: "edge", key: e.key })),
+                          onPointerLeave: () => {
                             setHover(null);
-                            bnd.onMouseLeave();
+                            bnd.onPointerLeave();
                           },
                           onFocus: (ev: React.FocusEvent<Element>) => {
-                            setHover({ type: "edge", key: e.key });
+                            if (focusShowsHover()) setHover({ type: "edge", key: e.key });
                             bnd.onFocus(ev);
                           },
                           onBlur: () => {
@@ -292,14 +301,14 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
                         </div>
                       ));
                       return {
-                        onMouseMove: bnd.onMouseMove,
-                        onMouseEnter: () => setHover({ type: "node", id }),
-                        onMouseLeave: () => {
+                        onPointerMove: bnd.onPointerMove,
+                        onPointerEnter: mouseOnly(() => setHover({ type: "node", id })),
+                        onPointerLeave: () => {
                           setHover(null);
-                          bnd.onMouseLeave();
+                          bnd.onPointerLeave();
                         },
                         onFocus: (ev: React.FocusEvent<Element>) => {
-                          setHover({ type: "node", id });
+                          if (focusShowsHover()) setHover({ type: "node", id });
                           bnd.onFocus(ev);
                         },
                         onBlur: () => {

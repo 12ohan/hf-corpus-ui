@@ -97,8 +97,12 @@ function Side({
             data-shared={shared ? "1" : "0"}
             title={shared ? `Same file (sha256) exported under ${c.repo_id}: ${c.canonical_rfilename}` : c.canonical_rfilename}
             onClick={() => {
-              close();
-              goToCode(c.file_sha256);
+              // Inside the inspector: stay in the drawer and keep Back history. On the Resonance page: jump.
+              if (inDrawer) push({ kind: "code_sample", item: c });
+              else {
+                close();
+                goToCode(c.file_sha256);
+              }
             }}
           >
             <FileCode2 size={11} aria-hidden /> {shared ? "Code · shared file" : "Code"}

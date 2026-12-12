@@ -33,7 +33,7 @@ function Kpi({
 
 function MechanismsKpi() {
   const st = useCorpusFile("mechanisms");
-  if (st.status === "error") return <ErrorNote error={st.error} />;
+  if (st.status === "error") return <ErrorNote error={st.error} onRetry={st.retry} />;
   if (st.status !== "ready")
     return (
       <Kpi id="mechanisms" label="Mechanism registry" unit="mechanism cards" value="…">
@@ -55,7 +55,7 @@ function MechanismsKpi() {
 
 function LedgerKpi() {
   const st = useCorpusFile("observations");
-  if (st.status === "error") return <ErrorNote error={st.error} />;
+  if (st.status === "error") return <ErrorNote error={st.error} onRetry={st.retry} />;
   if (st.status !== "ready")
     return (
       <Kpi id="ledger" label="Epistemic ledger" unit="ledger lines" value="…">

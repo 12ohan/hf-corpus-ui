@@ -1,9 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CorpusSummary, ModalityFlow, ModalityScope } from "../../types/corpus";
 import { fmtInt, fmtPct, pctOf } from "../../lib/format";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
-import { activate, Card, ModalityChip, Segmented, Tooltip, useMeasure, useTip } from "../../components/primitives";
-import { useInspector } from "../../state/inspector";
+import { activate, Card, focusShowsHover, ModalityChip, mouseOnly, Segmented, Tooltip, useMeasure, useTip } from "../../components/primitives";
+import { useInspector, type InspectorItem } from "../../state/inspector";
 import { sum } from "./derive";
 
 type Mode = "changed" | "all";
@@ -18,6 +18,7 @@ interface Node {
 }
 
 const LABEL_SEP = 28; // two-line label block height; node gaps never go below this
+const HIT_MIN = 24; // minimum node hit target (px), for touch
 
 /** Push label centres apart so no two blocks overlap, staying within [lo, hi]. */
 function relax(ys: number[], lo: number, hi: number, sep: number): number[] {
@@ -39,8 +40,17 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
   const [hover, setHover] = useState<{ type: "flow"; key: string } | { type: "node"; side: "v1" | "v2"; scope: string } | null>(null);
   const [ref, w] = useMeasure<HTMLDivElement>();
   const svgRef = useRef<SVGSVGElement>(null);
-  const { tip, bind } = useTip();
-  const { open } = useInspector();
+  const { tip, setTip, bind } = useTip();
+  const { open: openInspector, item: inspectorItem } = useInspector();
+  // Opening the inspector from a mark or a table row clears hover + tip (a tap has no "leave" to do it).
+  const open = (it: InspectorItem) => {
+    setHover(null);
+    setTip(null);
+    openInspector(it);
+  };
+  useEffect(() => {
+    if (inspectorItem) setHover(null);
+  }, [inspectorItem]);
 
   const all = s.modality_v1_to_v2_flows;
   const allTotal = sum(all.map((f) => f.bundles));
@@ -273,18 +283,18 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
                   data-testid="alluvial-ribbon"
                   aria-label={`${f.from} to ${f.to}: ${fmtInt(f.bundles)} bundles`}
                   {...activate(() => open({ kind: "flow", flow: f, v1Total: v1Totals.get(f.from) ?? 0, allTotal }))}
-                  onMouseEnter={() => setHover({ type: "flow", key: flowKey(f) })}
+                  onPointerEnter={mouseOnly(() => setHover({ type: "flow", key: flowKey(f) }))}
                   {...(() => {
                     const b = bind(() => flowTip(f));
                     return {
-                      onMouseMove: b.onMouseMove,
+                      onPointerMove: b.onPointerMove,
                       onFocus: (e: React.FocusEvent<Element>) => {
-                        setHover({ type: "flow", key: flowKey(f) });
+                        if (focusShowsHover()) setHover({ type: "flow", key: flowKey(f) });
                         b.onFocus(e);
                       },
-                      onMouseLeave: () => {
+                      onPointerLeave: () => {
                         setHover(null);
-                        b.onMouseLeave();
+                        b.onPointerLeave();
                       },
                       onBlur: () => {
                         setHover(null);
@@ -307,10 +317,17 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
                   {...activate(() =>
                     open({ kind: "modality_node", side: n.side, scope: n.scope, total: n.total, flows: nodeFlows, allTotal }),
                   )}
-                  onMouseEnter={() => setHover({ type: "node", side: n.side, scope: n.scope })}
-                  onMouseLeave={() => setHover(null)}
+                  onPointerEnter={mouseOnly(() => setHover({ type: "node", side: n.side, scope: n.scope }))}
+                  onPointerLeave={() => setHover(null)}
                 >
-                  <rect className="hit" x={x - 4} y={n.y - 4} width={nodeW + 8} height={n.h + 8} />
+                  {(() => {
+                    // Hit area: 4px around the node, never under HIT_MIN×HIT_MIN (touch), kept inside the SVG.
+                    const hw = Math.max(HIT_MIN, nodeW + 8);
+                    const hh = Math.max(HIT_MIN, n.h + 8);
+                    const hx = Math.min(Math.max(0, x + nodeW / 2 - hw / 2), w - hw);
+                    const hy = Math.min(Math.max(0, n.y + n.h / 2 - hh / 2), H - hh);
+                    return <rect className="hit" x={hx} y={hy} width={hw} height={hh} data-testid="alluvial-node-hit" />;
+                  })()}
                   <rect x={x} y={n.y} width={nodeW} height={n.h} rx={2} style={{ fill: modalityVar(n.scope) }} />
                 </g>
               );
@@ -324,8 +341,8 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
           </svg>
         )}
       </div>
-      <details className="table-details">
-        <summary>Flow table ({flows.length} flows)</summary>
+      <details className="table-details" data-testid="alluvial-flow-table">
+        <summary>Flow table ({flows.length} flows · click a row to inspect)</summary>
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -338,7 +355,14 @@ export function AlluvialChart({ s }: { s: CorpusSummary }) {
             </thead>
             <tbody>
               {flows.map((f) => (
-                <tr key={flowKey(f)}>
+                <tr
+                  key={flowKey(f)}
+                  className="clickable"
+                  data-testid="alluvial-flow-row"
+                  data-flow={flowKey(f)}
+                  aria-label={`${f.from} to ${f.to}: ${fmtInt(f.bundles)} bundles. Open in the inspector`}
+                  {...activate(() => open({ kind: "flow", flow: f, v1Total: v1Totals.get(f.from) ?? 0, allTotal }))}
+                >
                   <td>
                     <ModalityChip scope={f.from} />
                   </td>

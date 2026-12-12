@@ -4,7 +4,8 @@ import { fmtInt, fmtPct, fmtScore, pctOf } from "../../lib/format";
 import { paddedDomain } from "../../lib/keys";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
 import type { Bundle, BundlesFile, CodeSample, CodeSamplesFile, CorpusSummary } from "../../types/corpus";
-import { activate, Card, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
+import { activate, Card, FocusNotice, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
+import { clearFocusParam, clearingFocus } from "../../lib/router";
 import { Scatter, type ScatterDatum } from "../../components/Scatter";
 import { SliceFigure, Stat } from "../../components/Slice";
 import { ViewSourceButton } from "../../components/dossiers/BundleDossier";
@@ -57,11 +58,13 @@ export function BundleExplorer({
   code,
   summary,
   focus,
+  focusSeq,
 }: {
   d: BundlesFile;
   code: CodeSamplesFile | null;
   summary: CorpusSummary | null;
   focus: string | null;
+  focusSeq: number;
 }) {
   const { open } = useInspector();
   const narrow = useMediaQuery("(max-width: 720px)");
@@ -115,24 +118,32 @@ export function BundleExplorer({
     setHasCode(false);
     setQ("");
   };
+  const user = clearingFocus; // user filters/sorts/resets drop `?focus=` (replaceState)
 
   // `?tab=bundles&focus=<bundle_id>` / `?focus=<bundle_id>` → clear filters, reveal + highlight the row.
   useEffect(() => {
-    if (!focus || !byId.has(focus)) return;
+    if (!focus || !byId.has(focus)) {
+      if (focus) window.scrollTo({ top: 0 }); // unknown target: show the notice at the top
+      return;
+    }
     reset();
     setSort("max_likes");
     const idx = sortBundles(bundles, "max_likes").findIndex((b) => b.observed_bundle_id === focus);
     setLimit((l) => Math.max(l, idx + 1));
     pendingScroll.current = focus;
-  }, [focus, byId, bundles]);
+  }, [focus, focusSeq, byId, bundles]);
+  // Reveal after the frame is laid out (never inside this commit, where a later scroll could undo it).
   useEffect(() => {
     const k = pendingScroll.current;
     if (!k) return;
-    const el = document.getElementById(`bundle-row-${k}`);
-    if (el) {
-      el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-      pendingScroll.current = null;
-    }
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(`bundle-row-${k}`);
+      if (el && pendingScroll.current === k) {
+        el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+        pendingScroll.current = null;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   });
 
   const r = narrow ? 3 : 3.6;
@@ -161,17 +172,21 @@ export function BundleExplorer({
     .map((v) => ({ v: Math.log10(v + 1), label: v >= 1000 ? `${v / 1000}k` : String(v) }));
   const shown = filtered.slice(0, limit);
 
-  const toggle = <T,>(set: (f: (p: Set<T>) => Set<T>) => void, v: T) =>
+  const toggle = <T,>(set: (f: (p: Set<T>) => Set<T>) => void, v: T) => {
+    clearFocusParam();
     set((prev) => {
       const n = new Set(prev);
       if (n.has(v)) n.delete(v);
       else n.add(v);
       return n;
     });
+  };
+  const badFocus = focus && !byId.has(focus) ? focus : null;
 
   const ca = summary?.clean_arch_stats;
   return (
     <>
+      {badFocus && <FocusNotice what="bundle" value={badFocus} onDismiss={() => clearFocusParam()} />}
       <Card id="bundles-slice-card" kicker="Exported slice vs corpus" title="Curated clean_arch bundles" unit="bundles">
         <SliceFigure
           exported={d.exported_count}
@@ -247,7 +262,7 @@ export function BundleExplorer({
             type="button"
             className={`toggle-pill toggle-pill--code ${hasCode ? "is-on" : ""}`}
             aria-pressed={hasCode}
-            onClick={() => setHasCode((v) => !v)}
+            onClick={user(() => setHasCode((v) => !v))}
             disabled={!code}
             title="Derived, not a bundles.json field: primary_file_sha256 is one of the exported code files (linked into the Code Inspector)"
             data-testid="bundle-flag"
@@ -258,7 +273,7 @@ export function BundleExplorer({
         </div>
         <label className="select">
           <span className="select__l">fit_status</span>
-          <select value={fit} onChange={(e) => setFit(e.target.value)} data-testid="bundle-fit">
+          <select value={fit} onChange={user((e: React.ChangeEvent<HTMLSelectElement>) => setFit(e.target.value))} data-testid="bundle-fit">
             <option value="">All ({fmtInt(fits.length)})</option>
             {fits.map(([f, n]) => (
               <option key={f} value={f}>
@@ -269,7 +284,7 @@ export function BundleExplorer({
         </label>
         <label className="select">
           <span className="select__l">sort (desc)</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} data-testid="bundle-sort">
+          <select value={sort} onChange={user((e: React.ChangeEvent<HTMLSelectElement>) => setSort(e.target.value as SortKey))} data-testid="bundle-sort">
             {SORTS.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -279,10 +294,16 @@ export function BundleExplorer({
         </label>
         <label className="search">
           <Search size={14} aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search repo, class, rare key…" aria-label="Search bundles" data-testid="bundle-search" />
+          <input
+            value={q}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
+            placeholder="Search repo, class, rare key…"
+            aria-label="Search bundles"
+            data-testid="bundle-search"
+          />
         </label>
         {active && (
-          <button type="button" className="reset-btn" onClick={reset} data-testid="bundle-reset">
+          <button type="button" className="reset-btn" onClick={user(reset)} data-testid="bundle-reset">
             <X size={12} aria-hidden /> Reset
           </button>
         )}

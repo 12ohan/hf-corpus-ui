@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CorpusSummary, RowProvenance, YearlyAuditRow } from "../../types/corpus";
 import { fmtCompact, fmtCompactM, fmtInt, fmtPct, pctOf } from "../../lib/format";
-import { activate, Card, Tooltip, useMeasure, useTip } from "../../components/primitives";
+import { activate, Card, focusShowsHover, Tooltip, useMeasure, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { linear, niceTicks } from "./scales";
 import { hubStage, sum } from "./derive";
@@ -249,16 +249,16 @@ function ColliderPanel({ s }: { s: CorpusSummary }) {
                       </div>
                     ));
                     return {
-                      onMouseMove: (e: React.MouseEvent) => {
-                        setHi(i);
-                        b.onMouseMove(e);
+                      onPointerMove: (e: React.PointerEvent<Element>) => {
+                        if (e.pointerType === "mouse") setHi(i);
+                        b.onPointerMove(e);
                       },
-                      onMouseLeave: () => {
+                      onPointerLeave: () => {
                         setHi(null);
-                        b.onMouseLeave();
+                        b.onPointerLeave();
                       },
                       onFocus: (e: React.FocusEvent<Element>) => {
-                        setHi(i);
+                        if (focusShowsHover()) setHi(i);
                         b.onFocus(e);
                       },
                       onBlur: () => {

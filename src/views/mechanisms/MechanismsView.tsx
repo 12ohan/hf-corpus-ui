@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid, Rows3, Search, X } from "lucide-react";
 import { useCorpusFile } from "../../data/client";
 import { fmtDateTime, fmtInt, humanize } from "../../lib/format";
-import { useHashParam } from "../../lib/router";
+import { clearFocusParam, clearingFocus, useFocusParam } from "../../lib/router";
 import { STATUS_ORDER } from "../../theme/tokens";
 import type { Mechanism, MechanismsFile } from "../../types/corpus";
-import { activate, Card, ErrorNote, InlineCode, Loading, Segmented, StatusBadge } from "../../components/primitives";
+import { activate, Card, ErrorNote, FocusNotice, InlineCode, Loading, Segmented, StatusBadge } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 import { ComplementarityNetwork, shortId } from "./ComplementarityNetwork";
 
@@ -104,7 +104,7 @@ function MechTable({ rows, focus }: { rows: Mechanism[]; focus: string | null })
 }
 
 function Registry({ d }: { d: MechanismsFile }) {
-  const focus = useHashParam("focus");
+  const { value: focusParam, seq: focusSeq } = useFocusParam();
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
   const [family, setFamily] = useState("");
   const [q, setQ] = useState("");
@@ -133,27 +133,36 @@ function Registry({ d }: { d: MechanismsFile }) {
   const matches = useMemo(() => new Set(filtered.map((m) => m.mechanism_id)), [filtered]);
   const active = statuses.size > 0 || family !== "" || q !== "";
 
-  // "Open in tab" jump: clear filters, scroll the focused card into view.
+  // `?focus=<mechanism_id>` ("Open in tab"): only a mechanism in the export is a target. Then clear filters
+  // and scroll its card into view (again on a repeated "Open in tab" for the same hash).
+  const focus = focusParam && mechs.some((m) => m.mechanism_id === focusParam) ? focusParam : null;
+  const badFocus = focusParam && !focus ? focusParam : null;
   useEffect(() => {
-    if (!focus) return;
+    if (!focus) {
+      if (badFocus) window.scrollTo({ top: 0 });
+      return;
+    }
     setStatuses(new Set());
     setFamily("");
     setQ("");
     requestAnimationFrame(() =>
       document.getElementById(`mech-${focus}`)?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }),
     );
-  }, [focus]);
+  }, [focus, badFocus, focusSeq]);
 
-  const toggle = (s: string) =>
+  const user = clearingFocus; // user filters/sorts/resets drop `?focus=` (replaceState)
+  const toggle = user((s: string) =>
     setStatuses((prev) => {
       const n = new Set(prev);
       if (n.has(s)) n.delete(s);
       else n.add(s);
       return n;
-    });
+    }),
+  );
 
   return (
     <>
+      {badFocus && <FocusNotice what="mechanism" value={badFocus} onDismiss={() => clearFocusParam()} />}
       <Card
         id="mech-banner"
         kicker="Registry snapshot"
@@ -198,7 +207,7 @@ function Registry({ d }: { d: MechanismsFile }) {
         </div>
         <label className="select">
           <span className="select__l">family_axis</span>
-          <select value={family} onChange={(e) => setFamily(e.target.value)} data-testid="mech-family">
+          <select value={family} onChange={user((e: React.ChangeEvent<HTMLSelectElement>) => setFamily(e.target.value))} data-testid="mech-family">
             <option value="">All ({fmtInt(families.length)})</option>
             {families.map((f) => (
               <option key={f} value={f}>
@@ -209,7 +218,13 @@ function Registry({ d }: { d: MechanismsFile }) {
         </label>
         <label className="search">
           <Search size={14} aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, id, repo…" aria-label="Search mechanisms" data-testid="mech-search" />
+          <input
+            value={q}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
+            placeholder="Search name, id, repo…"
+            aria-label="Search mechanisms"
+            data-testid="mech-search"
+          />
         </label>
         <Segmented<Layout>
           label="Layout"
@@ -239,11 +254,11 @@ function Registry({ d }: { d: MechanismsFile }) {
           <button
             type="button"
             className="reset-btn"
-            onClick={() => {
+            onClick={user(() => {
               setStatuses(new Set());
               setFamily("");
               setQ("");
-            }}
+            })}
             data-testid="mech-reset"
           >
             <X size={12} aria-hidden /> Reset
@@ -294,7 +309,7 @@ export default function MechanismsView() {
         </p>
       </header>
       {st.status === "loading" && <Loading label="mechanisms" />}
-      {st.status === "error" && <ErrorNote error={st.error} />}
+      {st.status === "error" && <ErrorNote error={st.error} onRetry={st.retry} />}
       {st.status === "ready" && <Registry d={st.data} />}
     </div>
   );

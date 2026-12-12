@@ -4,7 +4,8 @@ import { fmt3, fmtInt, fmtParams, fmtScore } from "../../lib/format";
 import { nicheKey, paddedDomain } from "../../lib/keys";
 import { MODALITIES, modalityVar } from "../../theme/tokens";
 import type { Niche, NicheScope, NichesFile } from "../../types/corpus";
-import { activate, Card, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
+import { activate, Card, FocusNotice, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
+import { clearFocusParam, clearingFocus } from "../../lib/router";
 import { Scatter, type ScatterDatum } from "../../components/Scatter";
 import { SliceFigure, Stat } from "../../components/Slice";
 import { useInspector } from "../../state/inspector";
@@ -59,7 +60,7 @@ function NicheTip({ n }: { n: Niche }) {
   );
 }
 
-export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | null }) {
+export function NicheExplorer({ d, focus, focusSeq }: { d: NichesFile; focus: string | null; focusSeq: number }) {
   const { open } = useInspector();
   const narrow = useMediaQuery("(max-width: 720px)");
   const [scopes, setScopes] = useState<Set<string>>(new Set());
@@ -100,25 +101,33 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
     setRes("all");
     setQ("");
   };
+  const user = clearingFocus; // user filters/sorts/resets drop `?focus=` (replaceState)
 
   // `#/niches?tab=niches&focus=<scope:resolution:id>` → clear filters, reveal and highlight the row.
   useEffect(() => {
-    if (!focus || !byKey.has(focus)) return;
+    if (!focus || !byKey.has(focus)) {
+      if (focus) window.scrollTo({ top: 0 }); // unknown target: show the notice at the top
+      return;
+    }
     reset();
     setSort("size_lineages");
     setDesc(true);
     const idx = sortNiches(niches, "size_lineages", true).findIndex((n) => nicheKey(n) === focus);
     setLimit((l) => Math.max(l, idx + 1));
     pendingScroll.current = focus;
-  }, [focus, byKey, niches]);
+  }, [focus, focusSeq, byKey, niches]);
+  // Reveal after the frame is laid out (never inside this commit, where a later scroll could undo it).
   useEffect(() => {
     const k = pendingScroll.current;
     if (!k) return;
-    const el = document.getElementById(`niche-row-${k}`);
-    if (el) {
-      el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-      pendingScroll.current = null;
-    }
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(`niche-row-${k}`);
+      if (el && pendingScroll.current === k) {
+        el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+        pendingScroll.current = null;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   });
 
   // Scatter: r ∝ √size_lineages (area ∝ lineages), floored for visibility; dimmed + large marks first.
@@ -158,16 +167,19 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
   const floored = niches.filter((n) => k * Math.sqrt(n.size_lineages) < R_MIN).length;
   const shown = filtered.slice(0, limit);
 
-  const toggleScope = (s: string) =>
+  const toggleScope = user((s: string) =>
     setScopes((prev) => {
       const n = new Set(prev);
       if (n.has(s)) n.delete(s);
       else n.add(s);
       return n;
-    });
+    }),
+  );
+  const badFocus = focus && !byKey.has(focus) ? focus : null;
 
   return (
     <>
+      {badFocus && <FocusNotice what="niche" value={badFocus} onDismiss={() => clearFocusParam()} />}
       <Card id="niches-slice-card" kicker="Exported slice vs corpus" title="Structural niches" unit="niches">
         <SliceFigure
           exported={d.exported_count}
@@ -203,7 +215,7 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
         <Segmented<Res>
           label="Resolution"
           value={res}
-          onChange={setRes}
+          onChange={user(setRes)}
           testId="niche-resolution"
           options={[
             { value: "all", label: <>All <span className="num">{fmtInt(niches.length)}</span></> },
@@ -213,7 +225,7 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
         />
         <label className="select">
           <span className="select__l">sort by</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} data-testid="niche-sort">
+          <select value={sort} onChange={user((e: React.ChangeEvent<HTMLSelectElement>) => setSort(e.target.value as SortKey))} data-testid="niche-sort">
             {SORTS.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
@@ -224,7 +236,7 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
         <button
           type="button"
           className="reset-btn"
-          onClick={() => setDesc((x) => !x)}
+          onClick={user(() => setDesc((x) => !x))}
           aria-label={desc ? "Sorted descending; switch to ascending" : "Sorted ascending; switch to descending"}
           data-testid="niche-sort-dir"
           data-dir={desc ? "desc" : "asc"}
@@ -234,10 +246,16 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
         </button>
         <label className="search">
           <Search size={14} aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search label, class, feature, repo…" aria-label="Search niches" data-testid="niche-search" />
+          <input
+            value={q}
+            onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
+            placeholder="Search label, class, feature, repo…"
+            aria-label="Search niches"
+            data-testid="niche-search"
+          />
         </label>
         {active && (
-          <button type="button" className="reset-btn" onClick={reset} data-testid="niche-reset">
+          <button type="button" className="reset-btn" onClick={user(reset)} data-testid="niche-reset">
             <X size={12} aria-hidden /> Reset
           </button>
         )}
@@ -330,7 +348,7 @@ export function NicheExplorer({ d, focus }: { d: NichesFile; focus: string | nul
                   <th>Niche</th>
                   {SORTS.map((s) => (
                     <th key={s.key} className={`r ${sort === s.key ? "is-sorted" : ""}`} aria-sort={sort === s.key ? (desc ? "descending" : "ascending") : undefined}>
-                      <button type="button" className="th-btn" onClick={() => (sort === s.key ? setDesc((x) => !x) : setSort(s.key))}>
+                      <button type="button" className="th-btn" onClick={user(() => (sort === s.key ? setDesc((x) => !x) : setSort(s.key)))}>
                         {s.key === "size_lineages" ? "Lineages" : s.key === "distinct_authors" ? "Authors" : s.key === "mean_novelty_frac" ? "Novelty" : "Ext. sep"}
                       </button>
                     </th>
