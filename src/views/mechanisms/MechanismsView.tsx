@@ -59,7 +59,7 @@ function MechTable({ rows, focus }: { rows: Mechanism[]; focus: string | null })
   const { open } = useInspector();
   return (
     <div className="table-wrap">
-      <table className="data-table" data-testid="mech-table">
+      <table className="data-table mech-table" data-testid="mech-table">
         <thead>
           <tr>
             <th>Status</th>
@@ -90,11 +90,11 @@ function MechTable({ rows, focus }: { rows: Mechanism[]; focus: string | null })
                 <code className="small">{shortId(m.mechanism_id)}</code>
               </td>
               <td className="wrap small">{humanize(m.family_axis)}</td>
-              <td className="r num">{m.invariants.length}</td>
-              <td className="r num">{m.failure_modes.length}</td>
-              <td className="r num">{m.linked_observation_ids.length}</td>
-              <td className="r num">{new Set(m.verified_repo_examples).size}</td>
-              <td className="r num">{m.potentially_complementary_mechanisms.length}</td>
+              <td className="r num" data-label="Inv.">{m.invariants.length}</td>
+              <td className="r num" data-label="Fail.">{m.failure_modes.length}</td>
+              <td className="r num" data-label="Obs">{m.linked_observation_ids.length}</td>
+              <td className="r num" data-label="Repos">{new Set(m.verified_repo_examples).size}</td>
+              <td className="r num" data-label="Links">{m.potentially_complementary_mechanisms.length}</td>
             </tr>
           ))}
         </tbody>

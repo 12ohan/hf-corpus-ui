@@ -35,9 +35,10 @@ export function modalityVar(scope: string): string {
   return `var(--mod-${known ? scope : "unknown"})`;
 }
 
-/** Epistemic status families. `preliminary` shares the provisional amber; `supported` the emerald. */
+/** Epistemic status families. `preliminary` shares the provisional amber. */
 export type StatusFamily =
   | "replicated"
+  | "supported"
   | "observed"
   | "provisional"
   | "contested"
@@ -49,7 +50,7 @@ export function statusFamily(status: string | null | undefined): StatusFamily {
   switch (status) {
     case "replicated":
     case "supported":
-      return "replicated";
+      return status;
     case "observed":
       return "observed";
     case "provisional":

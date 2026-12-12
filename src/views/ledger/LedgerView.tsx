@@ -69,6 +69,8 @@ function StatusStrip({ d, selected, onToggle }: { d: ObservationsFile; selected:
                 <g
                   key={s}
                   className="mark"
+                  data-status={s}
+                  aria-pressed={selected.has(s)}
                   aria-label={`${s}: ${n}`}
                   {...activate(() => onToggle(s))}
                   {...bind(() => (

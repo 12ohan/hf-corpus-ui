@@ -110,23 +110,46 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Use the same non-colour cues in the network, its legend and the dossiers. */
+export function StatusMark({ status, x, y }: { status: string | null; x?: number; y?: number }) {
+  return (
+    <svg className="status-mark" aria-hidden="true" x={x} y={y} width="10" height="10" viewBox="0 0 10 10" fill={statusVar(status)}>
+      {status === "supported" ? <circle cx="5" cy="5" r="4" fill="none" stroke={statusVar(status)} strokeWidth="2" />
+        : status === "contested" ? <path d="M5 0 10 9H0Z" />
+        : status === "refuted" ? <path d="M5 0 10 5 5 10 0 5Z" />
+        : <circle cx="5" cy="5" r={status === "replicated" ? 5 : 4} />}
+    </svg>
+  );
+}
+
 export function StatusBadge({ status, count }: { status: string | null; count?: number }) {
   const fam = statusFamily(status);
   const label = status ?? "untagged_legacy";
   return (
     <span className={`status-badge st-${fam}`} style={{ ["--c" as string]: statusVar(status) }} data-status={label}>
-      <span className="status-badge__dot" aria-hidden />
+      <StatusMark status={status} />
       <span className="status-badge__label">{label}</span>
       {count !== undefined && <span className="status-badge__n">{count}</span>}
     </span>
   );
 }
 
-export function ModalityChip({ scope }: { scope: string }) {
+/** Give long identifiers soft breaks at underscores and case transitions without changing copied text. */
+export function BreakableId({ text }: { text: string }) {
   return (
-    <span className="mod-chip" style={{ ["--c" as string]: modalityVar(scope) }}>
+    <span>
+      {text.split(/(?<=_)|(?<=[a-z])(?=[A-Z])/).map((part, i) => (
+        <span key={i}>{i > 0 && <wbr />}{part}</span>
+      ))}
+    </span>
+  );
+}
+
+export function ModalityChip({ scope, wrap }: { scope: string; wrap?: boolean }) {
+  return (
+    <span className={wrap ? "mod-chip mod-chip--wrap" : "mod-chip"} style={{ ["--c" as string]: modalityVar(scope) }}>
       <span className="mod-chip__sw" aria-hidden />
-      {scope}
+      {wrap ? <BreakableId text={scope} /> : scope}
     </span>
   );
 }
@@ -152,14 +175,19 @@ export function useMeasure<T extends HTMLElement>(): [React.RefObject<T | null>,
   return [ref, w];
 }
 
-export interface TipState {
-  x: number;
-  y: number;
-  content: ReactNode;
+export type TipState = { content: ReactNode } & (
+  | { x: number; y: number; target?: Element }
+  | { target: Element }
+);
+
+/** Prefer the far side of the mark, then the near side if the tooltip fits there. */
+function beside(start: number, end: number, size: number, limit: number) {
+  if (end + 8 + size <= limit - 8) return end + 8;
+  if (start - 8 - size >= 8) return start - 8 - size;
 }
 
 /** Fixed-position tooltip clamped to the viewport (never causes overflow). */
-export function Tooltip({ tip }: { tip: TipState | null }) {
+export function Tooltip({ tip, preferAbove = false }: { tip: TipState | null; preferAbove?: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -167,15 +195,43 @@ export function Tooltip({ tip }: { tip: TipState | null }) {
       setPos(null);
       return;
     }
-    const r = ref.current.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth;
-    const vh = window.innerHeight;
-    let left = tip.x + 14;
-    let top = tip.y + 14;
-    if (left + r.width > vw - 8) left = Math.max(8, tip.x - r.width - 14);
-    if (top + r.height > vh - 8) top = Math.max(8, tip.y - r.height - 14);
-    setPos({ left, top });
-  }, [tip]);
+    const el = ref.current;
+    const position = () => {
+      const { width, height } = el.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const mark = tip.target?.getBoundingClientRect();
+      if (mark && (mark.bottom <= 0 || mark.top >= vh || mark.right <= 0 || mark.left >= vw)) {
+        setPos(null);
+        return;
+      }
+      const x = "x" in tip ? tip.x : mark!.left + mark!.width / 2;
+      const y = "y" in tip ? tip.y : mark!.top + mark!.height / 2;
+      let left = x + 14 + width <= vw - 8 ? x + 14 : x - width - 14;
+      let top = y + 14 + height <= vh - 8 ? y + 14 : y - height - 14;
+      if (mark) {
+        // Keep the entire row readable. Tall checkpoint columns need space to the side instead.
+        const side = beside(mark.left, mark.right, width, vw);
+        const above = mark.top - height - 8;
+        const vertical = preferAbove && above >= 8 ? above : beside(mark.top, mark.bottom, height, vh);
+        if (side !== undefined && (mark.height > mark.width || vertical === undefined)) left = side;
+        else if (vertical !== undefined) top = vertical;
+      }
+      setPos({
+        left: Math.max(8, Math.min(left, vw - width - 8)),
+        top: Math.max(8, Math.min(top, vh - height - 8)),
+      });
+    };
+    position();
+    // Keyboard focus can scroll a mark into view. A pointer's old coordinates are stale on scroll.
+    const onMove = "x" in tip ? () => setPos(null) : position;
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [tip, preferAbove]);
   if (!tip) return null;
   return (
     <div
@@ -227,13 +283,12 @@ export function useTip() {
   }, [inspectorOpen]);
   const bind = (content: () => ReactNode) => ({
     onPointerMove: (e: React.PointerEvent<Element>) => {
-      if (e.pointerType === "mouse") setTip({ x: e.clientX, y: e.clientY, content: content() });
+      if (e.pointerType === "mouse") setTip({ x: e.clientX, y: e.clientY, target: e.currentTarget, content: content() });
     },
     onPointerLeave: () => setTip(null),
     onFocus: (e: React.FocusEvent<Element>) => {
       if (!focusShowsHover()) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      setTip({ x: r.left + r.width / 2, y: r.top + r.height / 2, content: content() });
+      setTip({ target: e.currentTarget, content: content() });
     },
     onBlur: () => setTip(null),
   });

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Mechanism } from "../../types/corpus";
 import { fmtInt } from "../../lib/format";
-import { statusVar, STATUS_ORDER } from "../../theme/tokens";
-import { activate, Card, focusShowsHover, InlineCode, mouseOnly, StatusBadge, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
+import { STATUS_ORDER } from "../../theme/tokens";
+import { activate, Card, focusShowsHover, InlineCode, mouseOnly, StatusBadge, StatusMark, Tooltip, useMeasure, useMediaQuery, useTip } from "../../components/primitives";
 import { useInspector } from "../../state/inspector";
 
 interface Edge {
@@ -104,7 +104,7 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
   const top = 16;
   const r = 6;
   const labelW = narrow ? 212 : 248;
-  const arcW = Math.max(80, Math.min(340, w - labelW - 18));
+  const arcW = Math.max(36, Math.min(340, w - labelW - 18));
   const x = arcW;
   const h = top * 2 + (order.length - 1) * rowH;
   const yOf = (id: string) => top + pos.get(id)! * rowH;
@@ -198,12 +198,12 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
     <Card
       id="mech-network"
       kicker="Fig. 5"
-      title="Complementarity network: potentially_complementary_mechanisms"
+      title="Mechanism complementarity network"
       unit={`mechanisms (${fmtInt(mechs.length)}) · directed links (${fmtInt(edges.length)})`}
       footnote={
         <>
           Each arc points from a card to a mechanism it lists as potentially complementary; {fmtInt(bidiPairs)} pairs reference
-          each other (drawn as two arcs with different curvature). Node colour = <code>verification_status</code>. Vertical
+          each other (drawn as two arcs with different curvature). Node shape and colour show <code>verification_status</code>. Vertical
           order is a deterministic span-minimising layout, not a ranking. Hover for the discriminating criterion; click a node
           to open its dossier. Filters dim non-matching cards.
         </>
@@ -319,7 +319,7 @@ export function ComplementarityNetwork({ mechs, matches }: { mechs: Mechanism[];
                     })()}
                   >
                     <rect className="hit" x={x - r - 2} y={y - rowH / 2} width={w - x + r + 2} height={rowH} />
-                    <circle cx={x} cy={y} r={r} style={{ fill: statusVar(m.verification_status) }} />
+                    <StatusMark status={m.verification_status} x={x - 5} y={y - 5} />
                     <text className="net-label" x={x + r + 8} y={y + 4} data-testid="mech-node-label">
                       {shortId(id)}
                     </text>

@@ -260,7 +260,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search views, mechanisms, observations, niches, bundles, code…"
+            placeholder="Search views and corpus…"
             aria-label="Search"
             role="combobox"
             aria-expanded="true"
@@ -268,7 +268,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-activedescendant={results[active] ? `pal-${active}` : undefined}
             data-testid="palette-input"
           />
-          <kbd>esc</kbd>
+          <button type="button" className="palette__close" aria-label="Close search" onClick={onClose}>
+            <kbd>esc</kbd>
+          </button>
         </div>
         <div className="palette__status" data-testid="palette-status" data-state={pending ? "hydrating" : failedFiles.length ? "partial" : "ready"}>
           {pending > 0 ? (
