@@ -83,7 +83,7 @@
 
 .mechanics-mark[aria-pressed="true"] .mechanics-hit {
   fill: color-mix(in srgb, var(--accent) 8%, transparent);
-  stroke: var(--seq-lo);
+  stroke: var(--lab-selection);
 }
 
 .mechanics-mark:focus-visible {

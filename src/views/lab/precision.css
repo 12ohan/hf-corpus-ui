@@ -46,7 +46,7 @@
 .m7-notes button svg { color: var(--st-contested); }
 .m7-notes button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .m7-notes button:hover { color: var(--accent); }
-.m7-drift { margin-top: 5px; }
+.lab-note.m7-drift { margin-top: 8px; }
 @media (max-width: 650px) {
   .m7-key { gap: 5px 10px; }
   .m7-key .m7-unit { margin-left: 0; }

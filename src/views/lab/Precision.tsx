@@ -3,7 +3,7 @@ import { activate, Card, Tooltip, useMeasure, useTip } from "../../components/pr
 import { fmtPct } from "../../lib/format";
 import { replaceParams, useHashParam } from "../../lib/router";
 import type { PrecisionData, PrecisionMode as Mode, PrecisionModel as Model, PrecisionScore as Score } from "../../types/lab";
-import { Sources } from "./shared";
+import { ReceiptStatus, Sources } from "./shared";
 import "./precision.css";
 
 const MODES: Record<Mode, { name: string; color: string }> = {
@@ -158,7 +158,7 @@ export function Precision({ data }: { data: PrecisionData }) {
           <ChevronDown size={15} aria-hidden />
           v1.0.1 erratum · MPS SDPA
         </button>
-        <span className="lab-status" data-tone={data.resolved ? "ok" : "warn"}>{data.sources[0].status}</span>
+        <ReceiptStatus status={data.sources[0].status} />
       </div>
       <div id="m7-history" hidden={!open} className="lab-alert">
         The original BF16 reversal was retracted. During validation, the MPS causal attention kernel produced incorrect

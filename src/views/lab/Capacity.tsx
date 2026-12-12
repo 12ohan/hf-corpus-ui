@@ -23,15 +23,13 @@ function Trajectories({ steps, active }: { steps: Checkpoint[]; active: Checkpoi
     <div ref={ref} className="chart">
       {width > 0 && (
         <svg width="100%" height={bottom + 14} role="group" aria-label="Four levels by training step" data-testid="capacity-trajectory">
-          {levels.map(([key, label, color], j) => {
+          {levels.map(([key, , color], j) => {
             const values = steps.map(s => s[key]);
             const min = Math.min(...values);
             const max = Math.max(...values);
             const y = (v: number) => max === min ? 50 : 74 - 46 * (v - min) / (max - min);
             return (
               <g key={key} transform={`translate(0 ${j * rowHeight})`}>
-                <text y={12}><tspan className="mono">L{j + 1}</tspan> · {label}</text>
-                <text className="num" x={width - 2} y={12} textAnchor="end" fontWeight={600}>{active[key]}</text>
                 {[...new Set([max, min])].map(v => (
                   <g key={v}>
                     <line className="grid" x1={x(0)} x2={x(steps.length - 1)} y1={y(v)} y2={y(v)} />
@@ -60,6 +58,14 @@ function Trajectories({ steps, active }: { steps: Checkpoint[]; active: Checkpoi
                 {s.step && s.step % 1000 === 0 ? `${s.step / 1000}k` : s.step}
               </text>
               <rect x={x(i) - Math.min(20, gap / 2)} y={19} width={Math.min(40, gap)} height={bottom - 6} rx={4} />
+            </g>
+          ))}
+          {/* Checkpoint outlines span all four plots. Keep them behind the row labels and values. */}
+          {levels.map(([key, label], j) => (
+            <g key={key} transform={`translate(0 ${j * rowHeight})`} pointerEvents="none">
+              <rect width={width} height={18} fill="var(--card)" />
+              <text y={12}><tspan className="mono">L{j + 1}</tspan> · {label}</text>
+              <text className="num" x={width - 2} y={12} textAnchor="end" fontWeight={600}>{active[key]}</text>
             </g>
           ))}
         </svg>

@@ -32,6 +32,7 @@
 .capacity-pick[aria-pressed="true"] > rect {
   fill: var(--accent);
   fill-opacity: 0.08;
+  stroke: var(--lab-selection);
 }
 .capacity-pick:hover > rect,
 .capacity-pick:focus-visible > rect {

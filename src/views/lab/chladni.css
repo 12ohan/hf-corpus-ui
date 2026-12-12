@@ -30,9 +30,10 @@
 .run-mark .run-bg { fill: transparent; }
 .run-mark:hover .run-bg { fill: var(--hover); }
 .run-mark[aria-pressed=true] .run-bg {
-  fill: var(--canvas);
-  stroke: var(--hair-strong);
+  fill: color-mix(in srgb, var(--accent) 8%, var(--card));
+  stroke: var(--lab-selection);
 }
+.run-mark[aria-pressed=true] text { font-weight: 650; }
 .run-mark:focus-visible { outline: none; }
 .run-mark:focus-visible .run-bg { stroke: var(--focus); stroke-width: 2; }
 .run-mark .run-remain { fill: var(--card); font-weight: 600; }
