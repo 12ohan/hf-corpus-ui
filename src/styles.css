@@ -2487,6 +2487,30 @@ tr.is-focus {
   font-size: 10.5px;
   font-weight: 400;
 }
+@media (max-width: 440px) {
+  .explorer-tabs .subtab {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 2px 6px;
+    padding-inline: 4px;
+  }
+  .explorer-tabs .subtab__f {
+    grid-column: 1 / -1;
+  }
+  .bundle-filters .select {
+    flex: 1 1 100%;
+  }
+}
+.explorer-pan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
 
 /* slice figure + stats */
 .slice {
@@ -2725,15 +2749,10 @@ tr.is-focus {
   stroke-width: 1.25;
   stroke-dasharray: 5 3;
 }
-.sc-zero__l {
-  font-size: 10.5px;
-  fill: var(--ink);
-  font-family: var(--font-mono);
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  pointer-events: none;
+.sc-zero-key::before {
+  content: "";
+  width: 22px;
+  border-top: 1.5px dashed var(--ink);
 }
 .sc-pt {
   stroke: var(--card);
@@ -2874,7 +2893,8 @@ tr.is-focus {
 }
 .res-node {
   stroke: var(--card);
-  stroke-width: 1;
+  stroke-width: 0.5;
+  pointer-events: fill;
   cursor: pointer;
 }
 .res-node.is-off {
@@ -3379,9 +3399,8 @@ tr.is-focus {
 .outline-sym code {
   background: transparent;
   padding: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -3430,6 +3449,7 @@ button.outline-sym:hover code {
 }
 .code-scroll {
   position: relative;
+  container-type: inline-size;
   max-height: 72vh;
   overflow: auto;
   border: 1px solid var(--hair);
@@ -3477,6 +3497,11 @@ button.outline-sym:hover code {
   white-space: pre;
   padding: 0 16px 0 12px;
   color: var(--ink);
+}
+.cl:has(mark.is-cur) .cl__c {
+  width: calc(100cqi - 5ch);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .tk-kw {
   color: var(--syn-kw);
@@ -3718,6 +3743,10 @@ code.small {
   font-family: var(--font-mono);
 }
 .code-cut {
+  /* Keep the entire notice in the source viewport even after a long-line search. */
+  position: sticky;
+  left: 0;
+  width: 100cqi;
   border-top: 1px dashed var(--st-provisional);
   margin-top: 4px;
   padding: 4px 10px 6px;

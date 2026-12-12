@@ -74,11 +74,15 @@ export const CodeViewer = forwardRef<CodeViewerHandle, { source: string; fileKey
   const [q, setQ] = useState("");
   const [mi, setMi] = useState(0);
 
-  const reveal = (n: number) => {
+  const reveal = (n: number, search = false) => {
     const sc = scrollRef.current;
     const el = sc?.querySelector<HTMLElement>(`[data-line="${n}"]`);
     if (!sc || !el) return;
-    sc.scrollTop = Math.max(0, el.offsetTop - sc.clientHeight / 3);
+    // Only the active match line wraps. Show the match even deep in a long line,
+    // without horizontally panning all its shorter neighbours out of sight.
+    const mark = search && el.querySelector<HTMLElement>("mark.is-cur");
+    sc.scrollLeft = 0;
+    sc.scrollTop = Math.max(0, (mark || el).offsetTop - sc.clientHeight / 3);
     sc.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
     setTarget(n);
   };
@@ -120,7 +124,7 @@ export const CodeViewer = forwardRef<CodeViewerHandle, { source: string; fileKey
     setMi(0);
   }, [q]);
   useEffect(() => {
-    if (matches.length) reveal(matches[Math.min(mi, matches.length - 1)].line);
+    if (matches.length) reveal(matches[Math.min(mi, matches.length - 1)].line, true);
   }, [mi, matches]);
 
   const step = (d: number) => matches.length && setMi((i) => (i + d + matches.length) % matches.length);

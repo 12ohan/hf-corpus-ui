@@ -7,6 +7,7 @@ import type { Bundle, BundlesFile, CodeSample, CodeSamplesFile, CorpusSummary } 
 import { activate, Card, FocusNotice, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
 import { clearFocusParam, clearingFocus } from "../../lib/router";
 import { Scatter, type ScatterDatum } from "../../components/Scatter";
+import { ExplorerTable } from "../../components/ExplorerTable";
 import { SliceFigure, Stat } from "../../components/Slice";
 import { ViewSourceButton } from "../../components/dossiers/BundleDossier";
 import { useInspector } from "../../state/inspector";
@@ -228,7 +229,7 @@ export function BundleExplorer({
         </div>
       </Card>
 
-      <div className="filterbar" data-testid="bundle-filters">
+      <div className="filterbar bundle-filters" data-testid="bundle-filters">
         <div className="chip-row" role="group" aria-label="Filter by v2 modality scope">
           {MODALITIES.filter((s) => scopeCounts.has(s)).map((s) => (
             <button
@@ -378,7 +379,7 @@ export function BundleExplorer({
         {filtered.length === 0 ? (
           <p className="muted">No bundles match these filters.</p>
         ) : (
-          <div className="table-wrap">
+          <ExplorerTable label="Bundle table">
             <table className="data-table data-table--bundles" data-testid="bundle-table">
               <colgroup>
                 <col />
@@ -442,7 +443,7 @@ export function BundleExplorer({
                 })}
               </tbody>
             </table>
-          </div>
+          </ExplorerTable>
         )}
         {filtered.length > shown.length && (
           <button type="button" className="more-btn" onClick={() => setLimit((l) => l + PAGE * 2)} data-testid="bundle-more">

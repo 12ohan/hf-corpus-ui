@@ -7,7 +7,7 @@ import { findDefinitions } from "../../lib/python";
 import { lineSource, previewSource } from "../../lib/code";
 import { MODALITIES } from "../../theme/tokens";
 import type { CodeSample, CodeSamplesFile } from "../../types/corpus";
-import { Card, ErrorNote, Loading, ModalityChip, useMediaQuery } from "../../components/primitives";
+import { BreakableId, Card, ErrorNote, Loading, ModalityChip, useMediaQuery } from "../../components/primitives";
 import { SliceFigure } from "../../components/Slice";
 import { ShaChip, useRepoIndex } from "../../components/dossiers/shared";
 import { useInspector } from "../../state/inspector";
@@ -16,6 +16,11 @@ import { CodeViewer, type CodeViewerHandle } from "./CodeViewer";
 interface Sym {
   name: string;
   lines: number[];
+}
+
+function filePath(path: string) {
+  const split = path.lastIndexOf("/") + 1;
+  return split ? <>{path.slice(0, split)}<wbr />{path.slice(split)}</> : path;
 }
 
 function symbols(src: string, names: string[], kind: "class" | "def"): Sym[] {
@@ -74,13 +79,13 @@ function OutlineGroup({
                   data-line={s.lines[(cursor.get(s.name) ?? 0) % s.lines.length]}
                   title={`Line ${s.lines.join(", ")}`}
                 >
-                  <code>{s.name}</code>
+                  <code><BreakableId text={s.name} /></code>
                   <span className="num outline-sym__l">L{s.lines[0]}</span>
                   {s.lines.length > 1 && <span className="num outline-sym__x">×{s.lines.length}</span>}
                 </button>
               ) : (
                 <span className="outline-sym is-missing" data-testid="code-symbol-missing" data-symbol={s.name}>
-                  <code>{s.name}</code>
+                  <code><BreakableId text={s.name} /></code>
                   <span className={`badge-past ${truncated ? "" : "is-notfound"}`}>{truncated ? "past preview" : "not a def"}</span>
                 </span>
               )}
@@ -121,7 +126,7 @@ function FileMain({ c }: { c: CodeSample }) {
         kicker={<code>{c.repo_id}</code>}
         title={
           <span className="code-title">
-            <FileCode2 size={16} aria-hidden /> <code data-testid="code-filename">{c.canonical_rfilename}</code>
+            <FileCode2 size={16} aria-hidden /> <code data-testid="code-filename">{filePath(c.canonical_rfilename)}</code>
           </span>
         }
         unit="code file (.py)"
@@ -233,7 +238,7 @@ function FileMain({ c }: { c: CodeSample }) {
             <OutlineGroup title="top_level_functions" syms={fns} truncated={c.truncated_for_preview} cursor={cursor} onJump={jump} />
           </div>
         </Card>
-        <Card id="code-source" kicker="source_text (preview)" title={<code>{c.canonical_rfilename}</code>} unit="lines (preview)" className="code-source">
+        <Card id="code-source" kicker="source_text (preview)" title={<code>{filePath(c.canonical_rfilename)}</code>} unit="lines (preview)" className="code-source">
           <CodeViewer ref={viewer} source={src} fileKey={c.file_sha256} truncated={c.truncated_for_preview} />
         </Card>
       </div>
@@ -340,7 +345,7 @@ function Inspector({ d }: { d: CodeSamplesFile }) {
                     data-testid="code-file"
                     data-sha={s.file_sha256}
                   >
-                    <code className="code-file__name">{s.canonical_rfilename}</code>
+                    <code className="code-file__name">{filePath(s.canonical_rfilename)}</code>
                     <span className="code-file__repo">{s.repo_id}</span>
                     <span className="code-file__meta">
                       <ModalityChip scope={s.modality} />

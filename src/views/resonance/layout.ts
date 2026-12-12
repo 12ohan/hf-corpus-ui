@@ -126,15 +126,23 @@ export function layoutRing(
   groupsOrder.forEach((g, gi) => {
     const members = ordered.filter((a) => a.primary === g);
     const a0 = start + gi * gap + k * step;
+    // Keep the group's arc proportional to author count, but give larger hubs
+    // more room. With equal spacing, adjacent nodes cover the hub's hit target.
+    const radius = (a: AuthorInfo) => (1.4 + Math.sqrt(a.degree) * 0.95) * opts.nodeScale;
+    const total = members.reduce((sum, a) => sum + radius(a), 0);
+    const radiansPerPixel = (step * members.length) / total;
+    let cursor = a0;
     members.forEach((a) => {
-      const angle = start + gi * gap + k * step + step / 2;
+      const span = radiansPerPixel * radius(a);
+      const angle = cursor + span / 2;
       nodes.set(a.author, {
         ...a,
         angle,
         x: cx + R * Math.cos(angle),
         y: cy + R * Math.sin(angle),
-        r: (1.4 + Math.sqrt(a.degree) * 0.95) * opts.nodeScale,
+        r: Math.min(radius(a), R * Math.sin(span / 2)),
       });
+      cursor += span;
       k++;
     });
     groups.push({ modality: g, a0, a1: start + gi * gap + k * step, count: members.length });

@@ -58,7 +58,7 @@ export default function NichesView() {
           bundles. Both are exports, not the full corpus, so every count below is shown against the corpus total.
         </p>
       </header>
-      <div className="subtabs" role="tablist" aria-label="Niches and bundles">
+      <div className="subtabs explorer-tabs" role="tablist" aria-label="Niches and bundles">
         {tabs.map((t) => {
           const Icon = t.icon;
           return (

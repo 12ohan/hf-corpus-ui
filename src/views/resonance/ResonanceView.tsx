@@ -8,6 +8,7 @@ import { MODALITIES } from "../../theme/tokens";
 import type { MutualPairsFile } from "../../types/corpus";
 import { activate, Card, ErrorNote, FocusNotice, Loading, ModalityChip, mouseOnly, Segmented, useMediaQuery } from "../../components/primitives";
 import { SliceFigure, Stat } from "../../components/Slice";
+import { ExplorerTable } from "../../components/ExplorerTable";
 import { useRepoIndex } from "../../components/dossiers/shared";
 import { HUB_MIN, ResonanceNetwork, useAuthors } from "./ResonanceNetwork";
 import { PairPanel } from "./PairPanel";
@@ -212,7 +213,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
           <input
             value={q}
             onChange={user((e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value))}
-            placeholder="Search author, qualname, repo…"
+            placeholder="Author, qualname, repo…"
             aria-label="Search pairs"
             data-testid="pair-search"
           />
@@ -311,7 +312,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
         {rows.length === 0 ? (
           <p className="muted">No pairs match these filters.</p>
         ) : (
-          <div className="table-wrap">
+          <ExplorerTable label="Pair table">
             <table className="data-table data-table--pairs" data-testid="pair-table">
               <colgroup>
                 <col className="c-slice" />
@@ -369,7 +370,7 @@ function Resonance({ d }: { d: MutualPairsFile }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </ExplorerTable>
         )}
         {rows.length > limit && (
           <button type="button" className="more-btn" onClick={() => setLimit((l) => l + PAGE * 2)} data-testid="pair-more">

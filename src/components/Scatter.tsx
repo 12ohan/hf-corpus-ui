@@ -38,7 +38,6 @@ export function Scatter({
   testId,
   ariaLabel,
   flagLabel,
-  zeroLabel = "0",
 }: {
   data: ScatterDatum[];
   x: ScatterAxis;
@@ -48,7 +47,6 @@ export function Scatter({
   testId: string;
   ariaLabel: string;
   flagLabel?: string;
-  zeroLabel?: string;
 }) {
   const [ref, w] = useMeasure<HTMLDivElement>();
   const narrow = useMediaQuery("(max-width: 720px)");
@@ -121,11 +119,6 @@ export function Scatter({
               />
             ))}
           </g>
-          {zeroInside && (
-            <text x={W - m.r - 2} y={sy(0) - 4} textAnchor="end" className="sc-zero__l">
-              {zeroLabel}
-            </text>
-          )}
           {flagged.length > 0 && (
             <g className="sc-flag" aria-hidden>
               {flagged.map((d) => (
@@ -147,7 +140,7 @@ export function Scatter({
           )}
         </svg>
       )}
-      <Tooltip tip={tipState} />
+      <Tooltip tip={tipState} preferAbove />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { Niche, NicheScope, NichesFile } from "../../types/corpus";
 import { activate, Card, FocusNotice, InlineCode, ModalityChip, Segmented, useMediaQuery } from "../../components/primitives";
 import { clearFocusParam, clearingFocus } from "../../lib/router";
 import { Scatter, type ScatterDatum } from "../../components/Scatter";
+import { ExplorerTable } from "../../components/ExplorerTable";
 import { SliceFigure, Stat } from "../../components/Slice";
 import { useInspector } from "../../state/inspector";
 
@@ -286,7 +287,6 @@ export function NicheExplorer({ d, focus, focusSeq }: { d: NichesFile; focus: st
           ariaLabel={`Scatter of ${niches.length} niches: cohesion versus external separation`}
           x={{ ...xd, label: "cohesion_mean_sim", fmt: trim }}
           y={{ ...yd, label: "external_separation", fmt: trim }}
-          zeroLabel="0 · no separation"
           flagLabel={`${negatives.length} below 0 (min ${fmtScore(minSep)})`}
           tip={(key) => {
             const n = byKey.get(key);
@@ -303,6 +303,7 @@ export function NicheExplorer({ d, focus, focusSeq }: { d: NichesFile; focus: st
               <ModalityChip scope={s} />
             </span>
           ))}
+          <span className="legend__i sc-zero-key">0 · no separation</span>
           <span className="legend__i size-key" aria-label="Size key">
             {sizeKey.map((s) => (
               <span key={s} className="size-key__i">
@@ -330,7 +331,7 @@ export function NicheExplorer({ d, focus, focusSeq }: { d: NichesFile; focus: st
         {filtered.length === 0 ? (
           <p className="muted">No niches match these filters.</p>
         ) : (
-          <div className="table-wrap">
+          <ExplorerTable label="Niche table">
             <table className="data-table data-table--niches" data-testid="niche-table">
               <colgroup>
                 <col className="c-scope" />
@@ -405,7 +406,7 @@ export function NicheExplorer({ d, focus, focusSeq }: { d: NichesFile; focus: st
                 })}
               </tbody>
             </table>
-          </div>
+          </ExplorerTable>
         )}
         {filtered.length > shown.length && (
           <button type="button" className="more-btn" onClick={() => setLimit((l) => l + PAGE * 2)} data-testid="niche-more">
